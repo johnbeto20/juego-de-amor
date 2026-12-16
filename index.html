@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Juntos es mejor — un juego de reencuentros</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #1a1030; overflow: hidden; font-family: 'Segoe UI', 'Trebuchet MS', system-ui, sans-serif; }
+  #wrap { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+  @media (orientation: portrait) { #wrap { align-items: flex-start; padding-top: 9vh; } }
+  canvas#cv { display: block; background: #000; box-shadow: 0 0 60px rgba(255,120,180,.25); border-radius: 6px; touch-action: none; }
+
+  /* Botones fijos: audio y pausa */
+  .fijo {
+    position: fixed; top: 14px; z-index: 40; width: 46px; height: 46px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.5); background: rgba(30,15,50,.75) center/80% no-repeat;
+    color: #fff; font-size: 22px; cursor: pointer; line-height: 1; transition: transform .15s, background-color .2s;
+  }
+  .fijo:hover { transform: scale(1.12); background-color: rgba(255,90,150,.5); }
+  #btnAudio { right: 16px; }
+  #btnPausa { right: 72px; }
+  #btnPausa.hidden { display: none; }
+  #btnSaltar { right: 72px; }
+  #btnSaltar.hidden { display: none; }
+
+  /* Controles táctiles con los sprites de botones */
+  #touchControls { position: fixed; inset: 0; z-index: 35; pointer-events: none; display: none; }
+  #touchControls.visible { display: block; }
+  .tbtn {
+    position: absolute; pointer-events: auto; width: 70px; height: 70px;
+    background: center/contain no-repeat; opacity: .82;
+    user-select: none; -webkit-user-select: none; touch-action: none; transition: transform .08s;
+  }
+  .tbtn.pressed { transform: scale(.9); opacity: 1; filter: brightness(1.25); }
+  /* Cruceta: un solo sprite (dpad) con 4 zonas; se puede deslizar el dedo entre ellas */
+  #tPad { position: absolute; left: 12px; bottom: 14px; width: 176px; height: 143px; pointer-events: auto; touch-action: none;
+          background: center/contain no-repeat; opacity: .86; user-select: none; -webkit-user-select: none; }
+  #tPad i { position: absolute; border-radius: 28%; transition: background .08s; }
+  #tPad i.on { background: radial-gradient(circle, rgba(255,240,200,.55), rgba(255,240,200,0) 72%); }
+  #tJump  { right: 16px; bottom: 74px; width: 78px; height: 78px; }
+  #tPower { right: 100px; bottom: 18px; width: 78px; height: 78px; }
+
+  /* Pantallas superpuestas */
+  .screen {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+    z-index: 30; text-align: center; color: #fff; user-select: none; overflow-y: auto; padding: 16px;
+    background: radial-gradient(ellipse at 50% 30%, rgba(80,30,90,.86), rgba(15,8,35,.95));
+  }
+  .screen.hidden { display: none; }
+  .title {
+    font-size: clamp(34px, 6.4vw, 70px); font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(90deg, #ff9ecb, #ffd36e, #9ecbff); -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: flotar 3s ease-in-out infinite;
+  }
+  @keyframes flotar { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .subtitle { margin-top: 4px; font-size: clamp(13px, 1.8vw, 19px); color: #ffd9ec; opacity: .9; font-style: italic; }
+  .lado { position: absolute; bottom: 0; height: min(46vh, 330px); image-rendering: auto; opacity: .9; pointer-events: none; filter: drop-shadow(0 0 18px rgba(255,150,200,.35)); }
+  #imgHeCara { left: 2vw; }
+  #imgEllaCara { right: 2vw; transform: scaleX(-1); }
+  @media (max-width: 1000px) { .lado { display: none; } }
+  .choose { margin-top: 18px; font-size: 17px; }
+  .chars { display: flex; gap: 22px; margin-top: 10px; flex-wrap: wrap; justify-content: center; position: relative; z-index: 2; }
+  .card {
+    width: 250px; padding: 10px 14px 14px; border-radius: 18px; cursor: pointer;
+    border: 3px solid rgba(255,255,255,.22); background: rgba(255,255,255,.07);
+    transition: transform .18s, border-color .18s, background .18s;
+  }
+  .card:hover { transform: translateY(-5px); }
+  .card.sel { border-color: #ffd36e; background: rgba(255,211,110,.13); transform: translateY(-5px) scale(1.03); box-shadow: 0 10px 30px rgba(255,211,110,.22); }
+  .prev { width: 150px; height: 150px; display: block; margin: 0 auto; }
+  .lbl { font-size: 12px; color: #ffd36e; height: 16px; margin-top: -4px; }
+  .nm { font-size: 21px; font-weight: 700; margin-top: 4px; }
+  .pw { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; color: #ffd9ec; margin-top: 2px; }
+  .pw img { height: 26px; }
+  .dt, .st { font-size: 12.5px; line-height: 1.35; margin-top: 6px; color: rgba(255,255,255,.85); }
+  .st { color: #bfe3ff; }
+  .btn {
+    margin-top: 20px; padding: 12px 48px; font-size: 21px; font-weight: 700; letter-spacing: 1px;
+    border-radius: 40px; border: none; cursor: pointer; color: #40102e; display: inline-flex; align-items: center; gap: 10px;
+    background: linear-gradient(90deg, #ffb0d0, #ffd36e); box-shadow: 0 8px 26px rgba(255,170,210,.4); transition: transform .15s, box-shadow .15s;
+  }
+  .btn img { height: 28px; }
+  .btn:hover { transform: scale(1.06); box-shadow: 0 12px 34px rgba(255,170,210,.55); }
+  .btn.small { padding: 9px 28px; font-size: 16px; margin: 6px; }
+  .btn.sec { background: rgba(255,255,255,.14); color: #fff; box-shadow: none; border: 2px solid rgba(255,255,255,.35); }
+  .btn.hidden { display: none; }
+  .botones { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  #ayuda { margin-top: 14px; display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; font-size: 13px; color: rgba(255,255,255,.75); }
+  #ayuda span { display: inline-flex; align-items: center; gap: 4px; }
+  #ayuda span img + img { margin-left: -2px; }
+  #ayuda img { height: 24px; }
+  .screen h1 { font-size: clamp(32px, 5.5vw, 56px); }
+  .screen .msg { margin-top: 10px; font-size: 18px; color: #ffd9ec; max-width: 580px; line-height: 1.45; }
+  #goImg { height: 140px; margin-bottom: 6px; }
+  #screenVictory { background: radial-gradient(ellipse at 50% 30%, rgba(120,40,90,.88), rgba(20,8,40,.96)); }
+  .vicImgs { display: flex; align-items: flex-end; gap: 18px; margin-bottom: 8px; }
+  .vicImgs img { filter: drop-shadow(0 0 16px rgba(255,170,210,.5)); }
+  #vicBeso { height: 170px; } #vicCasa, #vicPerro { height: 70px; }
+  .grad { background: linear-gradient(90deg,#ff9ecb,#ffd36e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #vicPuntos { margin-top: 8px; font-size: 20px; color: #ffd36e; font-weight: 700; }
+  .credits { margin-top: 22px; font-size: 13px; color: rgba(255,255,255,.5); }
+  /* Pantallas bajas (portátiles pequeños y móviles en horizontal) */
+  @media (max-height: 700px) { .title { font-size: clamp(30px, 5vw, 54px); } .choose { margin-top: 8px; } .prev { width: 120px; height: 120px; } .dt, .st { font-size: 12px; margin-top: 4px; } .btn { margin-top: 12px; } #ayuda { margin-top: 8px; } }
+  @media (max-height: 480px) { .screen { padding: 8px; } .title { font-size: 30px; } .subtitle, #ayuda, .st { display: none; } .choose { font-size: 13px; margin-top: 4px; } .chars { gap: 12px; margin-top: 6px; } .card { width: 220px; padding: 4px 10px 8px; } .prev { width: 80px; height: 80px; } .lbl { margin-top: 0; } .nm { font-size: 17px; margin-top: 0; } .pw { font-size: 13px; } .pw img { height: 20px; } .dt { font-size: 11px; margin-top: 3px; } .btn { margin-top: 8px; padding: 8px 36px; font-size: 18px; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <button id="btnAudio" class="fijo" title="Silenciar / activar sonido">🔊</button>
+  <button id="btnPausa" class="fijo hidden" title="Pausa (P / Esc)"></button>
+  <button id="btnSaltar" class="fijo hidden" title="Saltar escena">⏭</button>
+
+  <!-- Controles táctiles -->
+  <div id="touchControls">
+    <div id="tPad">
+      <i data-k="ArrowUp"    style="left:32%;top:0;width:35%;height:36%"></i>
+      <i data-k="ArrowLeft"  style="left:0;top:30%;width:37%;height:39%"></i>
+      <i data-k="ArrowRight" style="left:63%;top:30%;width:37%;height:39%"></i>
+      <i data-k="ArrowDown"  style="left:32%;top:64%;width:35%;height:36%"></i>
+    </div>
+    <div class="tbtn" id="tJump"></div>
+    <div class="tbtn" id="tPower"></div>
+  </div>
+
+  <!-- PANTALLA DE INICIO -->
+  <div id="screenTitle" class="screen">
+    <img id="imgHeCara" class="lado" alt="">
+    <img id="imgEllaCara" class="lado" alt="">
+    <div class="title">♥ Juntos es mejor ♥</div>
+    <div class="subtitle" id="subtitulo">Tres reencuentros, una canción y un hogar</div>
+    <div class="choose">¿A quién vas a controlar? (quien no elijas te esperará al final de cada capítulo)</div>
+    <div class="chars">
+      <div class="card sel" id="cardHe">
+        <canvas class="prev" id="prevHe" width="300" height="300"></canvas>
+        <div class="lbl" id="lblHe"></div>
+        <div class="nm" id="nmHe">John</div>
+        <div class="pw"><img id="icoHe" alt=""><span id="pwHe"></span></div>
+        <div class="dt" id="dtHe"></div>
+        <div class="st" id="stHe"></div>
+      </div>
+      <div class="card" id="cardElla">
+        <canvas class="prev" id="prevElla" width="300" height="300"></canvas>
+        <div class="lbl" id="lblElla"></div>
+        <div class="nm" id="nmElla">Yerly</div>
+        <div class="pw"><img id="icoElla" alt=""><span id="pwElla"></span></div>
+        <div class="dt" id="dtElla"></div>
+        <div class="st" id="stElla"></div>
+      </div>
+    </div>
+    <div class="botones">
+      <button class="btn" id="btnPlay"><img id="btnPlayIco" alt="">JUGAR</button>
+      <button class="btn sec hidden" id="btnContinuar"><span id="btnContinuarTxt">Continuar</span></button>
+    </div>
+    <div id="ayuda"></div>
+  </div>
+
+  <!-- PAUSA -->
+  <div id="screenPausa" class="screen hidden">
+    <h1>⏸ Pausa</h1>
+    <div class="msg">La melodía espera por ti.</div>
+    <div class="botones" style="margin-top:14px">
+      <button class="btn small" id="btnReanudar">Continuar</button>
+      <button class="btn small sec" id="btnReiniciar">↻ Reiniciar capítulo</button>
+      <button class="btn small sec" id="btnSalir">Menú principal</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="screenGameOver" class="screen hidden">
+    <img id="goImg" alt="">
+    <h1>Un silencio en la canción…</h1>
+    <div class="msg" id="goMsg"></div>
+    <div class="botones" style="margin-top:18px">
+      <button class="btn small" id="btnRetry">↻ Reintentar desde la bandera</button>
+      <button class="btn small sec" id="btnMenu">Menú principal</button>
+    </div>
+  </div>
+
+  <!-- VICTORIA FINAL -->
+  <div id="screenVictory" class="screen hidden">
+    <div class="vicImgs"><img id="vicCasa" alt=""><img id="vicBeso" alt=""><img id="vicPerro" alt=""></div>
+    <h1 class="grad">¡Juntos es mejor!</h1>
+    <div class="msg" id="vicMsg"></div>
+    <div id="vicPuntos"></div>
+    <button class="btn" id="btnAgain">Jugar de nuevo</button>
+    <div class="credits">Hecho con ♥ — "Juntos es mejor"</div>
+  </div>
+</div>
+
+<!-- Atlas de sprites embebido (generado con: node cortar_sprites.js) -->
+<script src="sprites/atlas_data.js"></script>
+<!-- Texto de la historia (editable) y niveles -->
+<script src="js/historia.js"></script>
+<script src="js/niveles.js"></script>
+<!-- Motor y juego -->
+<script src="js/motor.js"></script>
+<script src="js/juego.js"></script>
+<script src="js/escenas.js"></script>
+</body>
+</html>

@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Juntos es mejor — un juego de reencuentros</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #1a1030; overflow: hidden; font-family: 'Segoe UI', 'Trebuchet MS', sans-serif; }
+  #wrap { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+  /* En vertical (celular), anclar el canvas arriba dejando espacio abajo para controles */
+  @media (orientation: portrait) {
+    #wrap { align-items: flex-start; padding-top: 9vh; }
+  }
+  canvas { display: block; background: #000; box-shadow: 0 0 60px rgba(255,120,180,.25); image-rendering: pixelated; border-radius: 6px; }
+  /* Botón de audio */
+  #btnAudio {
+    position: fixed; top: 14px; right: 16px; z-index: 40;
+    width: 46px; height: 46px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.5); background: rgba(30,15,50,.75);
+    color: #fff; font-size: 22px; cursor: pointer; line-height: 1;
+    transition: transform .15s, background .2s;
+  }
+  #btnAudio:hover { transform: scale(1.12); background: rgba(255,90,150,.5); }
+  /* ---- Controles táctiles (celular) ---- */
+  #touchControls {
+    position: fixed; inset: 0; z-index: 35; pointer-events: none; display: none;
+  }
+  #touchControls.visible { display: block; }
+  .tbtn {
+    position: absolute; pointer-events: auto;
+    width: 64px; height: 64px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.45); background: rgba(255,255,255,.14);
+    color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+    backdrop-filter: blur(2px);
+  }
+  .tbtn:active, .tbtn.pressed { background: rgba(255,180,220,.45); transform: scale(.94); }
+  #tLeft  { left: 18px;  bottom: 26px; }
+  #tRight { left: 100px; bottom: 26px; }
+  #tJump  { right: 18px;  bottom: 88px; background: rgba(140,220,140,.22); }
+  #tPower { right: 100px; bottom: 26px; background: rgba(255,211,110,.22); font-size: 22px; }
+  /* Pantallas HTML superpuestas */
+  .screen {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; z-index: 30; text-align: center;
+    background: radial-gradient(ellipse at 50% 30%, rgba(80,30,90,.88), rgba(15,8,35,.96));
+    color: #fff; user-select: none;
+  }
+  .screen.hidden { display: none; }
+  .title {
+    font-size: clamp(38px, 7vw, 74px); font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(90deg, #ff9ecb, #ffd36e, #9ecbff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 6px 30px rgba(255,150,200,.35);
+    animation: flotar 3s ease-in-out infinite;
+  }
+  @keyframes flotar { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  .subtitle { margin-top: 6px; font-size: clamp(14px, 2vw, 20px); color: #ffd9ec; opacity: .85; font-style: italic; }
+  .choose { margin-top: 34px; font-size: 18px; color: #fff; }
+  .chars { display: flex; gap: 28px; margin-top: 14px; }
+  .card {
+    width: 170px; padding: 14px 10px 12px; border-radius: 16px; cursor: pointer;
+    border: 3px solid rgba(255,255,255,.25); background: rgba(255,255,255,.07);
+    transition: transform .18s, border-color .18s, background .18s;
+  }
+  .card:hover { transform: translateY(-6px); }
+  .card.sel { border-color: #ffd36e; background: rgba(255,211,110,.14); transform: translateY(-6px) scale(1.04); box-shadow: 0 10px 30px rgba(255,211,110,.25); }
+  .card img { height: 120px; image-rendering: pixelated; }
+  .card .nm { font-size: 19px; font-weight: 700; margin-top: 6px; }
+  .card .in { font-size: 13px; color: #ffd9ec; margin-top: 2px; }
+  .btn {
+    margin-top: 34px; padding: 14px 58px; font-size: 22px; font-weight: 700; letter-spacing: 1px;
+    border-radius: 40px; border: none; cursor: pointer; color: #40102e;
+    background: linear-gradient(90deg, #ffb0d0, #ffd36e);
+    box-shadow: 0 8px 26px rgba(255,170,210,.4);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn:hover { transform: scale(1.07); box-shadow: 0 12px 34px rgba(255,170,210,.55); }
+  .btn.small { padding: 10px 34px; font-size: 17px; margin: 8px; }
+  .hint { margin-top: 26px; font-size: 14px; color: rgba(255,255,255,.65); line-height: 1.8; }
+  .hint b { color: #ffd36e; }
+  .bigEmoji { font-size: 64px; }
+  .screen h1 { font-size: clamp(34px, 6vw, 60px); }
+  .screen .msg { margin-top: 10px; font-size: 19px; color: #ffd9ec; max-width: 560px; }
+  #screenVictory { background: radial-gradient(ellipse at 50% 30%, rgba(120,40,90,.9), rgba(20,8,40,.97)); }
+  .credits { margin-top: 30px; font-size: 13px; color: rgba(255,255,255,.5); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv" width="960" height="540"></canvas>
+  <script src="sprites/atlas_data.js"></script>
+  <button id="btnAudio" title="Silenciar / activar música">🔊</button>
+
+  <!-- Controles táctiles -->
+  <div id="touchControls">
+    <div class="tbtn" id="tLeft">◀</div>
+    <div class="tbtn" id="tRight">▶</div>
+    <div class="tbtn" id="tJump">⬆</div>
+    <div class="tbtn" id="tPower">♪</div>
+  </div>
+
+  <!-- PANTALLA DE INICIO -->
+  <div id="screenTitle" class="screen">
+    <div class="title">♥ Juntos es mejor ♥</div>
+    <div class="subtitle">Un viaje de música y corazones hasta el reencuentro</div>
+    <div class="choose">Elige a quién vas a controlar:</div>
+    <div class="chars">
+      <div class="card sel" id="cardHe">
+        <img id="imgHe" alt="Él">
+        <div class="nm">Él</div>
+        <div class="in">🎷 Poder del Saxofón</div>
+      </div>
+      <div class="card" id="cardElla">
+        <img id="imgElla" alt="Ella">
+        <div class="nm">Ella</div>
+        <div class="in">🎹 Poder del Piano</div>
+      </div>
+    </div>
+    <button class="btn" id="btnPlay">▶ JUGAR</button>
+    <div class="hint">
+      <b>← →</b> o <b>A / D</b>: moverse &nbsp;·&nbsp; <b>Espacio</b> / <b>W</b> / <b>↑</b>: saltar<br>
+      <b>E</b> o <b>Z</b>: poder musical &nbsp;·&nbsp; Recoge corazones y llega hasta la meta<br>
+      📱 En celular usa los botones táctiles en pantalla
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="screenGameOver" class="screen hidden">
+    <div class="bigEmoji">💔</div>
+    <h1>Game Over</h1>
+    <div class="msg">El camino se puso difícil… pero el reencuentro aún vale la pena.</div>
+    <div style="margin-top:22px">
+      <button class="btn small" id="btnRetry">↻ Reintentar nivel</button>
+      <button class="btn small" id="btnMenu">Menú principal</button>
+    </div>
+  </div>
+
+  <!-- VICTORIA FINAL -->
+  <div id="screenVictory" class="screen hidden">
+    <div class="bigEmoji">💞</div>
+    <h1 style="background:linear-gradient(90deg,#ff9ecb,#ffd36e);-webkit-background-clip:text;background-clip:text;color:transparent">¡Por fin juntos!</h1>
+    <div class="msg" id="vicMsg"></div>
+    <button class="btn" id="btnAgain">Jugar de nuevo</button>
+    <div class="credits">Hecho con ♥ — "Juntos es mejor"</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   JUNTOS ES MEJOR — plataforma romántico-musical
+   Sprites: atlas generado desde las hojas de pixel art del proyecto.
+   Audio: Web Audio API (sin archivos externos).
+===================================================================== */
+
+// ---------- Referencias DOM ----------
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+const screenTitle = document.getElementById('screenTitle');
+const screenGameOver = document.getElementById('screenGameOver');
+const screenVictory = document.getElementById('screenVictory');
+const btnAudio = document.getElementById('btnAudio');
+
+// Ajustar canvas a la ventana manteniendo relación de aspecto
+function fitCanvas() {
+  const esVertical = window.innerHeight > window.innerWidth;
+  const maxH = esVertical ? window.innerHeight * 0.52 : window.innerHeight * 0.98;
+  const scale = Math.min(window.innerWidth / W, maxH / H) * 0.98;
+  cv.style.width = (W * scale) + 'px';
+  cv.style.height = (H * scale) + 'px';
+}
+window.addEventListener('resize', fitCanvas); fitCanvas();
+
+// ---------- Atlas de sprites ----------
+// Carga: usa el atlas embebido (atlas_data.js, funciona con doble clic/file://);
+// si no está, intenta fetch del atlas externo.
+let ATLAS = null, FRAMES = {};
+const imgCache = {}; // nombre -> offscreen canvas (recorte ya listo)
+
+function precacharRecortes(img, frames) {
+  FRAMES = frames;
+  for (const name in frames) {
+    const f = frames[name];
+    const c = document.createElement('canvas');
+    c.width = f.w; c.height = f.h;
+    c.getContext('2d').drawImage(img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+    imgCache[name] = c;
+  }
+  // Mostrar retratos en pantalla de título
+  document.getElementById('imgHe').src = imgCache['he_grande'].toDataURL();
+  document.getElementById('imgElla').src = imgCache['ella_g_idle'].toDataURL();
+  ATLAS = img;
+}
+
+function loadAtlas() {
+  // Opción 1: datos embebidos (compatible con file://)
+  if (window.ATLAS_B64 && window.ATLAS_FRAMES) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => { precacharRecortes(img, window.ATLAS_FRAMES); res(); };
+      img.onerror = rej;
+      img.src = window.ATLAS_B64;
+    });
+  }
+  // Opción 2: archivos externos (requiere servidor HTTP)
+  return fetch('sprites/atlas.json').then(r => r.json()).then(meta => {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => { precacharRecortes(img, meta.frames); res(); };
+      img.onerror = rej;
+      img.src = 'sprites/atlas.png';
+    });
+  });
+}
+
+// Dibujar sprite centrado en (x,y = pie), con flip opcional
+function spr(name, x, y, flip, scale) {
+  const s = imgCache[name]; if (!s) return;
+  const sc = scale || 1;
+  const w = s.width * sc, h = s.height * sc;
+  ctx.save();
+  ctx.translate(x, y);
+  if (flip) { ctx.scale(-1, 1); }
+  ctx.drawImage(s, -w / 2, -h, w, h);
+  ctx.restore();
+}
+// variante con escala horizontal y vertical separadas
+function sprXY(name, x, y, flip, sx, sy) {
+  const s = imgCache[name]; if (!s) return;
+  ctx.save();
+  ctx.translate(x, y);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(s, -s.width * sx / 2, -s.height * sy, s.width * sx, s.height * sy);
+  ctx.restore();
+}
+function sprAlpha(name, x, y, alpha, flip, scale) {
+  const a = ctx.globalAlpha;
+  ctx.globalAlpha = a * alpha;
+  spr(name, x, y, flip, scale);
+  ctx.globalAlpha = a;
+}
+
+/* =====================================================================
+   AUDIO — Web Audio API: música lo-fi romántica + efectos sintetizados
+===================================================================== */
+const AudioSys = {
+  ctx: null, muted: false, musicGain: null, sfxGain: null, musicTimer: null, step: 0,
+
+  init() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AC();
+    this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = 0.16;
+    this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = 0.5;
+    this.musicGain.connect(this.ctx.destination);
+    this.sfxGain.connect(this.ctx.destination);
+    this.startMusic();
+  },
+  toggle() {
+    this.muted = !this.muted;
+    btnAudio.textContent = this.muted ? '🔇' : '🔊';
+    if (this.musicGain) this.musicGain.gain.value = this.muted ? 0 : 0.16;
+    if (this.sfxGain) this.sfxGain.gain.value = this.muted ? 0 : 0.5;
+  },
+
+  nota(freq, dur, type, vol, dest, when, glide) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + (when || 0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(dest || this.sfxGain);
+    o.start(t); o.stop(t + dur + 0.05);
+  },
+  ruido(dur, vol, filtro) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const n = this.ctx.createBufferSource();
+    const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * dur, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    n.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filtro || 800;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.connect(f); f.connect(g); g.connect(this.sfxGain);
+    n.start(t);
+  },
+
+  // Efectos
+  sfxSalto()  { this.nota(300, 0.18, 'square', 0.12, null, 0, 560); },
+  sfxCorazon(){ this.nota(880, 0.12, 'sine', 0.22); this.nota(1320, 0.16, 'sine', 0.18, null, 0.07); },
+  sfxMoneda() { this.nota(988, 0.09, 'square', 0.1); this.nota(1319, 0.14, 'square', 0.1, null, 0.06); },
+  sfxDanio()  { this.nota(220, 0.25, 'sawtooth', 0.2, null, 0, 90); this.ruido(0.2, 0.1, 500); },
+  sfxSaxo()   { [392, 466, 523].forEach((f, i) => this.nota(f, 0.28, 'sawtooth', 0.09, null, i * 0.05)); },
+  sfxPiano()  { [523, 659, 784].forEach((f, i) => this.nota(f, 0.5, 'triangle', 0.16, null, i * 0.09)); },
+  sfxVictoria() {
+    [523, 659, 784, 1047].forEach((f, i) => this.nota(f, 0.4, 'triangle', 0.2, null, i * 0.14));
+    [523, 659, 784].forEach(f => this.nota(f, 1.1, 'sine', 0.1, null, 0.62));
+  },
+  sfxGameOver() { [392, 330, 262, 196].forEach((f, i) => this.nota(f, 0.4, 'triangle', 0.16, null, i * 0.22)); },
+  sfxPaso()   { this.ruido(0.05, 0.03, 400); },
+
+  // Música: progresión romántica suave I–V–vi–IV con arpegio lo-fi
+  chords: [
+    [261.6, 329.6, 392.0, 523.3],  // C
+    [196.0, 246.9, 293.7, 392.0],  // G
+    [220.0, 261.6, 329.6, 440.0],  // Am
+    [174.6, 220.0, 261.6, 349.2],  // F
+  ],
+  startMusic() {
+    if (this.musicTimer) return;
+    const bpm = 76, beat = 60 / bpm;
+    let nextT = this.ctx.currentTime + 0.1;
+    this.step = 0;
+    this.musicTimer = setInterval(() => {
+      if (!this.ctx || this.muted) { nextT = Math.max(nextT, this.ctx.currentTime + 0.05); return; }
+      const ch = this.chords[Math.floor(this.step / 8) % 4];
+      const beatInBar = this.step % 8;
+      const t = nextT - this.ctx.currentTime;
+      // Bajo cada 4 beats
+      if (beatInBar === 0) this.nota(ch[0] / 2, beat * 3.4, 'sine', 0.5, this.musicGain, t);
+      // Acorde suave al inicio de compás
+      if (beatInBar === 0) ch.forEach(f => this.nota(f, beat * 3.6, 'sine', 0.13, this.musicGain, t));
+      // Arpegio de corcheas
+      const arp = ch[this.step % ch.length] * 2;
+      this.nota(arp, beat * 0.45, 'triangle', 0.10, this.musicGain, t);
+      if (beatInBar % 2 === 1) this.nota(ch[(this.step + 2) % ch.length] * 2, beat * 0.4, 'triangle', 0.07, this.musicGain, t + beat * 0.5);
+      this.step++;
+      nextT += beat;
+      if (nextT < this.ctx.currentTime) nextT = this.ctx.currentTime + 0.05;
+    }, 90);
+  }
+};
+btnAudio.addEventListener('click', () => { AudioSys.init(); AudioSys.toggle(); });
+
+/* =====================================================================
+   INPUT
+===================================================================== */
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+const kLeft  = () => keys['ArrowLeft'] || keys['KeyA'];
+const kRight = () => keys['ArrowRight'] || keys['KeyD'];
+const kJump  = () => keys['Space'] || keys['KeyW'] || keys['ArrowUp'];
+const kPower = () => keys['KeyE'] || keys['KeyZ'];
+
+// ---- Controles táctiles ----
+const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+const touchControls = document.getElementById('touchControls');
+function bindTouchBtn(id, code) {
+  const el = document.getElementById(id);
+  const on = e => { e.preventDefault(); keys[code] = true; el.classList.add('pressed'); };
+  const off = e => { e.preventDefault(); keys[code] = false; el.classList.remove('pressed'); };
+  el.addEventListener('touchstart', on, { passive: false });
+  el.addEventListener('touchend', off, { passive: false });
+  el.addEventListener('touchcancel', off, { passive: false });
+  el.addEventListener('mousedown', on);
+  el.addEventListener('mouseup', off);
+  el.addEventListener('mouseleave', off);
+}
+bindTouchBtn('tLeft', 'ArrowLeft');
+bindTouchBtn('tRight', 'ArrowRight');
+bindTouchBtn('tJump', 'Space');
+bindTouchBtn('tPower', 'KeyE');
+function refreshTouchUI() {
+  const tactil = isTouchDevice || window.innerWidth <= 900;
+  touchControls.classList.toggle('visible', tactil && G.estado === 'jugando');
+}
+window.addEventListener('resize', refreshTouchUI);
+// evitar zoom/scroll en móvil al tocar el canvas
+document.getElementById('wrap').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+/* =====================================================================
+   DEFINICIÓN DE NIVELES
+   plataformas: {x,y,w,h,tipo} — tipos: 'suelo','ladrillo','mesa','flotante','estrella'
+   Temáticos de dibujo de fondo por nivel.
+===================================================================== */
+const NIVELES = [
+  { // ---------------- NIVEL 1: EL PARQUE AL ATARDECER ----------------
+    nombre: 'Nivel 1 · El Parque al Atardecer',
+    guia: '¡Salta y recolecta corazones! Pulsa E/Z para usar tu poder musical.',
+    ancho: 3600,
+    spawn: { x: 120, y: 480 },
+    meta: { x: 3420, y: 400 },
+    plataformas: [
+      { x: 0,    y: 480, w: 900,  h: 60, tipo: 'suelo' },
+      { x: 980,  y: 480, w: 520,  h: 60, tipo: 'suelo' },
+      { x: 1160, y: 350, w: 130,  h: 26, tipo: 'ladrillo' },
+      { x: 1580, y: 430, w: 150,  h: 26, tipo: 'flotante' },
+      { x: 1810, y: 480, w: 700,  h: 60, tipo: 'suelo' },
+      { x: 2050, y: 340, w: 130,  h: 26, tipo: 'ladrillo' },
+      { x: 2260, y: 250, w: 130,  h: 26, tipo: 'ladrillo' },
+      { x: 2590, y: 420, w: 140,  h: 26, tipo: 'flotante' },
+      { x: 2810, y: 480, w: 790,  h: 60, tipo: 'suelo' },
+    ],
+    corazones: [[600, 420], [1200, 300], [1650, 370], [2100, 290], [2310, 200], [2650, 360], [3000, 420]],
+    monedas:   [[950, 400], [1560, 380], [2530, 380], [3100, 420]],
+    trampas:   [],
+    pesados:   [],
+    abismos:   [[1500, 1580], [2510, 2810]],
+    tazas:     [],
+    decor:     [['banca', 420, 480], ['farol', 800, 480], ['arbol', 200, 480], ['arbol', 1900, 480], ['arbol', 3200, 480], ['banca', 2950, 480], ['farol', 3350, 480]],
+  },
+  { // ---------------- NIVEL 2: LA CAFETERÍA BOHEMIOS ----------------
+    nombre: 'Nivel 2 · La Cafetería Bohemios',
+    guia: '¡Las tazas de café te dan velocidad! Cruza mesas y esquiva la taza caliente.',
+    ancho: 3800,
+    spawn: { x: 110, y: 480 },
+    meta: { x: 3640, y: 330 },
+    plataformas: [
+      { x: 0,    y: 480, w: 620,  h: 60, tipo: 'suelo' },
+      { x: 720,  y: 420, w: 180,  h: 26, tipo: 'mesa' },
+      { x: 980,  y: 350, w: 180,  h: 26, tipo: 'mesa' },
+      { x: 1250, y: 420, w: 180,  h: 26, tipo: 'mesa' },
+      { x: 1520, y: 480, w: 460,  h: 60, tipo: 'suelo' },
+      { x: 1700, y: 330, w: 140,  h: 26, tipo: 'ladrillo' },
+      { x: 1900, y: 240, w: 140,  h: 26, tipo: 'ladrillo' },
+      { x: 2080, y: 400, w: 170,  h: 26, tipo: 'mesa' },
+      { x: 2330, y: 320, w: 170,  h: 26, tipo: 'mesa' },
+      { x: 2580, y: 420, w: 170,  h: 26, tipo: 'mesa' },
+      { x: 2830, y: 480, w: 380,  h: 60, tipo: 'suelo' },
+      { x: 3000, y: 350, w: 150,  h: 26, tipo: 'ladrillo' },
+      { x: 3280, y: 430, w: 160,  h: 26, tipo: 'flotante' },
+      { x: 3480, y: 360, w: 320,  h: 26, tipo: 'mesa' },
+    ],
+    corazones: [[800, 370], [1060, 300], [1760, 280], [1960, 190], [2410, 270], [2660, 370], [3060, 300], [3350, 380]],
+    monedas:   [[1330, 370], [2160, 350], [2900, 430]],
+    trampas:   [{ x: 1620, y: 452, w: 60, h: 28, tipo: 'vapor' }],
+    pesados:   [{ x: 1740, y: 430, w: 46, h: 50, vx: 0.5, min: 1660, max: 1900 }],
+    abismos:   [[620, 720], [1430, 1520], [2750, 2830]],
+    tazas:     [[400, 430], [2200, 340]],
+    decor:     [['mesa_dec', 300, 480], ['ventana', 900, 120], ['ventana', 1800, 120], ['ventana', 2700, 120], ['lamparita', 1400, 100], ['lamparita', 3100, 100]],
+  },
+  { // ---------------- NIVEL 3: MIRADOR ESTRELLADO ----------------
+    nombre: 'Nivel 3 · Mirador Estrellado',
+    guia: '¡Usa tu poder para cruzar los abismos hasta la cima! El reencuentro está cerca.',
+    ancho: 3400,
+    spawn: { x: 100, y: 480 },
+    meta: { x: 3160, y: 150 },
+    plataformas: [
+      { x: 0,    y: 480, w: 480,  h: 60, tipo: 'suelo' },
+      { x: 620,  y: 430, w: 130,  h: 24, tipo: 'estrella' },
+      { x: 880,  y: 360, w: 130,  h: 24, tipo: 'estrella' },
+      { x: 1140, y: 300, w: 150,  h: 26, tipo: 'flotante' },
+      { x: 1420, y: 380, w: 220,  h: 26, tipo: 'estrella' },
+      { x: 1780, y: 300, w: 130,  h: 24, tipo: 'estrella' },
+      { x: 2040, y: 240, w: 150,  h: 26, tipo: 'flotante' },
+      { x: 2330, y: 320, w: 130,  h: 24, tipo: 'estrella' },
+      { x: 2580, y: 240, w: 130,  h: 24, tipo: 'estrella' },
+      { x: 2830, y: 170, w: 130,  h: 24, tipo: 'estrella' },
+      { x: 3040, y: 180, w: 340,  h: 26, tipo: 'ladrillo' },
+      { x: 1300, y: 480, w: 300,  h: 60, tipo: 'suelo' },
+      { x: 2450, y: 480, w: 260,  h: 60, tipo: 'suelo' },
+    ],
+    corazones: [[680, 380], [940, 310], [1210, 250], [1520, 330], [1840, 250], [2110, 190], [2640, 190], [2890, 120]],
+    monedas:   [[1430, 430], [2560, 430], [2360, 270]],
+    trampas:   [{ x: 1460, y: 352, w: 56, h: 28, tipo: 'vapor' }, { x: 2080, y: 212, w: 56, h: 28, tipo: 'vapor' }],
+    pesados:   [],
+    abismos:   [[480, 620], [1640, 1780], [2460, 2580], [2710, 2830]],
+    tazas:     [[1210, 430]],
+    decor:     [],
+  },
+];
+
+/* =====================================================================
+   ESTADO DEL JUEGO
+===================================================================== */
+const G = {
+  estado: 'menu',           // menu | jugando | celebracion | gameover | victoria
+  personaje: 'he',          // he | ella
+  nivelIdx: 0,
+  score: 0,
+  vida: 3,                  // corazones (medios corazones => 6 mitades)
+  vidaMitades: 6,
+  camX: 0,
+  tiempo: 0,
+  player: null,
+  npc: null,                // el otro personaje espera en la meta
+  level: null,
+  particulas: [],
+  ondas: [],                // ondas del saxofón
+  puentes: [],              // puentes del piano
+  toast: null,
+  celebrationT: 0,
+  shakeT: 0,
+  invulnT: 0,
+  velocidadBonusT: 0,
+};
+
+function nuevoPlayer() {
+  return {
+    x: G.level.spawn.x, y: G.level.spawn.y,
+    vx: 0, vy: 0, w: 46, h: 92,
+    dir: 1, enSuelo: false,
+    frameT: 0, frame: 0,
+    powerT: 0, cooldownT: 0,      // poder activo / recarga
+    anim: 'idle',
+  };
+}
+
+function cargarNivel(idx) {
+  const L = JSON.parse(JSON.stringify(NIVELES[idx]));
+  L.platColisiones = L.plataformas.map(p => ({ ...p }));
+  G.level = L;
+  G.camX = 0;
+  G.particulas = [];
+  G.ondas = [];
+  G.puentes = [];
+  G.vidaMitades = 6;
+  G.invulnT = 0;
+  G.velocidadBonusT = 0;
+  const p = nuevoPlayer();
+  p.power = (G.personaje === 'he') ? 'saxo' : 'piano';
+  G.player = p;
+  // NPC espera en la meta
+  G.npc = {
+    x: L.meta.x, y: L.meta.y, dir: -1, anim: 'idle', frameT: 0,
+    sprite: (G.personaje === 'he') ? 'ella_g_idle' : 'he_grande',
+    festejo: (G.personaje === 'he') ? 'ella_g_festejo' : 'he_jump',
+  };
+  toast(L.guia, 3800);
+}
+
+function toast(txt, ms) { G.toast = { txt, t: performance.now() + (ms || 2500) }; }
+
+/* =====================================================================
+   PARTÍCULAS
+===================================================================== */
+function particulas(x, y, tipo, n) {
+  for (let i = 0; i < n; i++) {
+    G.particulas.push({
+      x, y, tipo,
+      vx: (Math.random() - 0.5) * 3.4,
+      vy: -Math.random() * 3 - 1,
+      life: 1, decay: 0.012 + Math.random() * 0.012,
+      size: 12 + Math.random() * 10,
+      rot: Math.random() * Math.PI * 2,
+    });
+  }
+}
+function dibujarParticula(p) {
+  const a = Math.max(0, p.life);
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.translate(p.x - G.camX, p.y);
+  ctx.rotate(p.rot * 0.2);
+  if (p.tipo === 'corazon') sprAlpha('corazon', 0, p.size / 2, a, false, p.size / 80);
+  else if (p.tipo === 'nota') sprAlpha('nota_azul', 0, p.size / 2, a, false, p.size / 70);
+  else if (p.tipo === 'dorado') sprAlpha('nota_dorada', 0, p.size / 2, a, false, p.size / 70);
+  else if (p.tipo === 'estrella') sprAlpha('estrella', 0, p.size / 2, a, false, p.size / 48);
+  ctx.restore();
+}
+
+/* =====================================================================
+   FONDOS TEMÁTICOS (dibujados por código)
+===================================================================== */
+function drawFondo() {
+  const n = G.nivelIdx;
+  const cam = G.camX * 0.35; // parallax
+  if (n === 0) { // ATARDECER CÁLIDO
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#ff9a5a'); g.addColorStop(0.45, '#e56a94'); g.addColorStop(1, '#5b2a6e');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // sol
+    ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(W - 190, 130, 52, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,224,138,.3)'; ctx.beginPath(); ctx.arc(W - 190, 130, 78, 0, 7); ctx.fill();
+    // nubes rosadas
+    ctx.fillStyle = 'rgba(255,200,220,.5)';
+    for (let i = 0; i < 5; i++) {
+      const x = ((i * 430 - cam * 0.5) % (W + 300) + W + 300) % (W + 300) - 150;
+      ctx.beginPath(); ctx.ellipse(x, 90 + (i % 3) * 42, 70, 18, 0, 0, 7); ctx.fill();
+    }
+    // cerros lejanos
+    ctx.fillStyle = '#7a3d68';
+    for (let i = -1; i < 5; i++) {
+      const x = i * 460 - (cam * 0.6 % 460);
+      ctx.beginPath(); ctx.moveTo(x, H); ctx.quadraticCurveTo(x + 230, 250, x + 460, H); ctx.fill();
+    }
+    ctx.fillStyle = '#5e2d55';
+    for (let i = -1; i < 6; i++) {
+      const x = i * 380 - (cam % 380);
+      ctx.beginPath(); ctx.moveTo(x, H); ctx.quadraticCurveTo(x + 190, 330, x + 380, H); ctx.fill();
+    }
+  } else if (n === 1) { // CAFETERÍA
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#4a3050'); g.addColorStop(1, '#2a1a35');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // pared con tablones
+    ctx.strokeStyle = 'rgba(255,255,255,.05)';
+    for (let x = -cam % 90; x < W; x += 90) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    // ventanales con lluvia
+    for (let i = -1; i < 4; i++) {
+      const x = i * 560 - (cam * 0.5 % 560);
+      ctx.fillStyle = '#26334d'; ctx.fillRect(x, 60, 240, 200);
+      ctx.strokeStyle = '#8a6a4a'; ctx.lineWidth = 6; ctx.strokeRect(x, 60, 240, 200);
+      ctx.beginPath(); ctx.moveTo(x + 120, 60); ctx.lineTo(x + 120, 260); ctx.stroke(); ctx.lineWidth = 1;
+      // lluvia
+      ctx.strokeStyle = 'rgba(160,200,255,.55)';
+      const t = performance.now() / 90;
+      for (let r = 0; r < 14; r++) {
+        const rx = x + 10 + ((r * 37) % 220);
+        const ry = 66 + ((r * 53 + t * (1 + (r % 3))) % 180);
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 11); ctx.stroke();
+      }
+      // relámpago tenue ocasional
+      if (Math.sin(t / 30 + i * 2) > 0.985) { ctx.fillStyle = 'rgba(200,220,255,.18)'; ctx.fillRect(x, 60, 240, 200); }
+    }
+    // guirnaldas de bombillas
+    ctx.strokeStyle = 'rgba(255,220,150,.35)';
+    ctx.beginPath(); ctx.moveTo(0, 40); ctx.quadraticCurveTo(W / 2, 90, W, 40); ctx.stroke();
+    for (let x = 30; x < W; x += 70) {
+      const y = 40 + Math.sin(x / W * Math.PI) * 46;
+      ctx.fillStyle = 'rgba(255,220,130,.8)'; ctx.beginPath(); ctx.arc(x, y + 8, 5, 0, 7); ctx.fill();
+    }
+  } else { // NOCHE ESTRELLADA
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0b1030'); g.addColorStop(0.7, '#241a4d'); g.addColorStop(1, '#3a2260');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // estrellas fijas + parpadeo
+    for (let i = 0; i < 90; i++) {
+      const sx = (i * 137.5) % W, sy = (i * 61.7) % (H * 0.75);
+      const tw = 0.4 + 0.6 * Math.abs(Math.sin(performance.now() / 700 + i));
+      ctx.fillStyle = `rgba(255,255,230,${tw})`;
+      ctx.fillRect(sx, sy, i % 5 === 0 ? 3 : 2, i % 5 === 0 ? 3 : 2);
+    }
+    // luna
+    const mx = W - 150 - cam * 0.1 % 60, my = 110;
+    ctx.fillStyle = '#fdf6d8'; ctx.beginPath(); ctx.arc(mx, my, 46, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(253,246,216,.15)'; ctx.beginPath(); ctx.arc(mx, my, 70, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e8dcb5'; ctx.beginPath(); ctx.arc(mx - 14, my - 8, 8, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx + 12, my + 14, 6, 0, 7); ctx.fill();
+    // montañas
+    ctx.fillStyle = '#1a1440';
+    for (let i = -1; i < 5; i++) {
+      const x = i * 430 - (cam * 0.5 % 430);
+      ctx.beginPath(); ctx.moveTo(x, H); ctx.lineTo(x + 215, 260); ctx.lineTo(x + 430, H); ctx.fill();
+    }
+    ctx.fillStyle = '#241a52';
+    for (let i = -1; i < 6; i++) {
+      const x = i * 340 - (cam % 340);
+      ctx.beginPath(); ctx.moveTo(x, H); ctx.lineTo(x + 170, 350); ctx.lineTo(x + 340, H); ctx.fill();
+    }
+  }
+}
+
+/* =====================================================================
+   PLATAFORMAS Y DECORACIÓN
+===================================================================== */
+function drawPlataforma(p) {
+  const x = p.x - G.camX, y = p.y;
+  if (x + p.w < -50 || x > W + 50) return;
+  const n = G.nivelIdx;
+  if (p.tipo === 'suelo') {
+    // loseta de suelo repetida desde el atlas (solo hierba, sin UI)
+    const t = imgCache['suelo_hierba'];
+    if (t && n !== 1) {
+      const th = 60;
+      const tileW = 90; // ancho de repetición
+      for (let tx = 0; tx < p.w; tx += tileW) {
+        ctx.drawImage(t, 0, 0, t.width, t.height, x + tx, y, Math.min(tileW, p.w - tx), th);
+      }
+    } else {
+      ctx.fillStyle = n === 1 ? '#6e4a33' : '#7a5230'; ctx.fillRect(x, y, p.w, p.h);
+      ctx.fillStyle = n === 1 ? '#8a5a3d' : '#57a04a'; ctx.fillRect(x, y, p.w, 12);
+    }
+  } else if (p.tipo === 'ladrillo') {
+    const t = imgCache['suelo_ladrillo'];
+    if (t) {
+      const th = Math.max(p.h, 26);
+      for (let tx = 0; tx < p.w; tx += 34) ctx.drawImage(t, 0, 0, 34, t.height, x + tx, y, Math.min(34, p.w - tx), th);
+    } else { ctx.fillStyle = '#b56a3a'; ctx.fillRect(x, y, p.w, p.h); }
+  } else if (p.tipo === 'mesa') {
+    // mesa de cafetería: tablero de madera + patas
+    ctx.fillStyle = '#a8703e';
+    ctx.fillRect(x, y, p.w, 14);
+    ctx.fillStyle = '#8a5a30'; ctx.fillRect(x + 6, y + 14, 10, p.h + 40); ctx.fillRect(x + p.w - 16, y + 14, 10, p.h + 40);
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x, y, p.w, 4);
+    // vela encima
+    if ((p.x / 10) % 2 === 0) {
+      ctx.fillStyle = '#e8d9b0'; ctx.fillRect(x + p.w / 2 - 4, y - 18, 8, 18);
+      ctx.fillStyle = '#ffcf5e'; ctx.beginPath(); ctx.ellipse(x + p.w / 2, y - 22, 4, 7, 0, 0, 7); ctx.fill();
+    }
+  } else if (p.tipo === 'estrella') {
+    // plataforma de estrellas brillantes
+    const t = imgCache['estrella'];
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,230,120,.8)'; ctx.shadowBlur = 14;
+    ctx.fillStyle = '#ffd76e';
+    ctx.beginPath(); ctx.roundRect(x, y, p.w, 10, 5); ctx.fill();
+    ctx.restore();
+    if (t) {
+      const s = 26;
+      ctx.drawImage(t, 12, 2, t.width - 20, t.height - 4, x + p.w / 2 - s / 2, y - s + 8, s, s);
+    }
+  } else { // flotante
+    ctx.save();
+    ctx.shadowColor = 'rgba(150,190,255,.7)'; ctx.shadowBlur = 12;
+    ctx.fillStyle = n === 2 ? '#7f75c9' : '#9a6ec9';
+    ctx.beginPath(); ctx.roundRect(x, y, p.w, p.h, 8); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x + 4, y + 3, p.w - 8, 4);
+  }
+}
+
+function drawDecor() {
+  const n = G.nivelIdx;
+  for (const [tipo, dx, dy] of (G.level.decor || [])) {
+    const x = dx - G.camX;
+    if (x < -120 || x > W + 120) continue;
+    if (tipo === 'arbol') {
+      const t = imgCache['arbol_h1'];
+      if (t) { const h = 150; ctx.drawImage(t, x - h * (t.width / t.height) / 2, dy - h, h * (t.width / t.height), h); }
+      else { ctx.fillStyle = '#2e6b34'; ctx.beginPath(); ctx.arc(x, dy - 80, 46, 0, 7); ctx.fill(); ctx.fillStyle = '#6e4a33'; ctx.fillRect(x - 8, dy - 44, 16, 44); }
+    } else if (tipo === 'banca') {
+      ctx.fillStyle = '#7a4a8a'; ctx.fillRect(x - 40, dy - 34, 80, 8);
+      ctx.fillRect(x - 40, dy - 62, 80, 8);
+      ctx.fillStyle = '#4a2a55'; ctx.fillRect(x - 36, dy - 26, 8, 26); ctx.fillRect(x + 28, dy - 26, 8, 26);
+    } else if (tipo === 'farol') {
+      ctx.fillStyle = '#333'; ctx.fillRect(x - 3, dy - 110, 6, 110);
+      ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(x, dy - 116, 12, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,217,138,.16)'; ctx.beginPath(); ctx.arc(x, dy - 116, 30, 0, 7); ctx.fill();
+    } else if (tipo === 'ventana' || tipo === 'lamparita') { /* ya dibujadas en fondo */ }
+  }
+}
+
+/* =====================================================================
+   OBJETOS: corazones, monedas, tazas, trampas, pesados, meta
+===================================================================== */
+function drawObjetos(t) {
+  const L = G.level;
+  // corazones flotantes
+  for (const c of L.corazones) {
+    if (c.tomado) continue;
+    const x = c[0] - G.camX, y = c[1] + Math.sin(t / 300 + c[0]) * 7;
+    if (x < -40 || x > W + 40) continue;
+    sprAlpha('corazon', x, y + 16, 1, false, 0.5);
+  }
+  // monedas
+  for (const m of L.monedas) {
+    if (m.tomado) continue;
+    const x = m[0] - G.camX, y = m[1] + Math.sin(t / 280 + m[0]) * 6;
+    if (x < -40 || x > W + 40) continue;
+    spr('moneda', x, y + 12, false, 0.32);
+  }
+  // tazas de café (impulso de velocidad)
+  for (const tz of L.tazas) {
+    if (tz.tomada) continue;
+    const x = tz[0] - G.camX, y = tz[1];
+    if (x < -40 || x > W + 40) continue;
+    ctx.fillStyle = '#e8e2d5';
+    ctx.fillRect(x - 13, y - 4, 26, 20);
+    ctx.strokeStyle = '#e8e2d5'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x + 17, y + 6, 7, -1.2, 1.2); ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = '#6e4022'; ctx.fillRect(x - 13, y - 4, 26, 6);
+    // vapor
+    ctx.strokeStyle = 'rgba(255,255,255,.4)';
+    ctx.beginPath(); ctx.moveTo(x - 4, y - 10); ctx.quadraticCurveTo(x - 8, y - 20, x - 2, y - 28); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 5, y - 10); ctx.quadraticCurveTo(x + 9, y - 18, x + 4, y - 26); ctx.stroke();
+  }
+  // trampas (vapor pinchudo / pinchos de café)
+  for (const tr of L.trampas) {
+    if (tr.desactivada) continue;
+    const x = tr.x - G.camX;
+    if (x < -60 || x > W + 60) continue;
+    ctx.fillStyle = '#c94a6e';
+    for (let i = 0; i < 4; i++) {
+      const px = x + i * (tr.w / 4) + 4;
+      ctx.beginPath(); ctx.moveTo(px, tr.y + tr.h); ctx.lineTo(px + 6, tr.y); ctx.lineTo(px + 12, tr.y + tr.h); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(201,74,110,.25)';
+    ctx.beginPath(); ctx.ellipse(x + tr.w / 2, tr.y + tr.h, tr.w / 2 + 6, 8, 0, 0, 7); ctx.fill();
+  }
+  // obstáculos pesados (requieren saxofón para mover)
+  for (const pe of L.pesados) {
+    const x = pe.x - G.camX;
+    if (x < -80 || x > W + 80) continue;
+    ctx.save();
+    ctx.fillStyle = '#5a4a3a';
+    ctx.beginPath(); ctx.roundRect(x - pe.w / 2, pe.y, pe.w, pe.h, 8); ctx.fill();
+    ctx.strokeStyle = '#8a7a6a'; ctx.strokeRect(x - pe.w / 2 + 4, pe.y + 4, pe.w - 8, pe.h - 8);
+    // nota de peso
+    ctx.fillStyle = '#2a2018'; ctx.font = 'bold 20px serif'; ctx.textAlign = 'center';
+    ctx.fillText('♪', x, pe.y + pe.h / 2 + 7);
+    ctx.restore();
+  }
+  // meta: bandera con nota + NPC esperando
+  drawMeta(t);
+}
+
+function drawMeta(t) {
+  const L = G.level;
+  const x = L.meta.x - G.camX, y = L.meta.y;
+  if (x < -120 || x > W + 160) return;
+  // halo romántico
+  const grad = ctx.createRadialGradient(x, y - 60, 10, x, y - 60, 90);
+  grad.addColorStop(0, 'rgba(255,180,220,.35)'); grad.addColorStop(1, 'rgba(255,180,220,0)');
+  ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(x, y - 60, 90, 0, 7); ctx.fill();
+  // poste de bandera
+  ctx.fillStyle = '#c9a25e'; ctx.fillRect(x - 3, y - 128, 6, 128);
+  ctx.fillStyle = '#e05a7a';
+  ctx.beginPath(); ctx.moveTo(x + 3, y - 128); ctx.lineTo(x + 58, y - 112); ctx.lineTo(x + 3, y - 92); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '16px serif'; ctx.textAlign = 'center';
+  ctx.fillText('♪', x + 22, y - 105);
+  // NPC (el otro personaje espera)
+  const npc = G.npc;
+  const bob = Math.sin(t / 400) * 3;
+  spr(npc.sprite, npc.x - G.camX, npc.y + bob, npc.dir === -1, 0.75);
+  // corazoncito sobre su cabeza
+  sprAlpha('corazon', npc.x - G.camX, npc.y - 118 + bob + Math.sin(t / 250) * 4, 0.9, false, 0.22);
+}
+
+/* =====================================================================
+   JUGADOR
+===================================================================== */
+function updatePlayer(dt) {
+  const p = G.player;
+  const velBase = 3.4 * (G.velocidadBonusT > 0 ? 1.55 : 1);
+  const accel = 0.55, fric = 0.82, gravedad = 0.52, salto = -12.4;
+
+  if (kLeft())  { p.vx -= accel; p.dir = -1; }
+  if (kRight()) { p.vx += accel; p.dir = 1; }
+  if (!kLeft() && !kRight()) p.vx *= fric;
+  p.vx = Math.max(-velBase, Math.min(velBase, p.vx));
+
+  if (kJump() && p.enSuelo) { p.vy = salto; p.enSuelo = false; AudioSys.sfxSalto(); }
+  // salto variable: soltar antes = salto corto
+  if (!kJump() && p.vy < -4.5) p.vy = -4.5;
+
+  p.vy += gravedad;
+  if (p.vy > 13) p.vy = 13;
+
+  // mover X y resolver colisiones
+  p.x += p.vx;
+  const solids = getSolids();
+  for (const s of solids) {
+    if (boxHit(p, s)) {
+      if (p.vx > 0) p.x = s.x - p.w / 2; else if (p.vx < 0) p.x = s.x + s.w + p.w / 2;
+      p.vx = 0;
+    }
+  }
+  // límite de nivel
+  p.x = Math.max(p.w / 2, Math.min(G.level.ancho - p.w / 2, p.x));
+
+  // mover Y y resolver
+  p.y += p.vy;
+  p.enSuelo = false;
+  for (const s of solids) {
+    if (boxHit(p, s)) {
+      if (p.vy > 0 && p.y - p.vy - 2 <= s.y + 4) {
+        p.y = s.y; p.vy = 0; p.enSuelo = true;
+      } else if (p.vy < 0) {
+        p.y = s.y + s.h + p.h; p.vy = 0;
+      }
+    }
+  }
+
+  // caída al vacío
+  if (p.y > H + 80) danio(2, true);
+
+  // animación
+  p.frameT += dt;
+  if (!p.enSuelo) p.anim = 'jump';
+  else if (Math.abs(p.vx) > 0.6) p.anim = 'run';
+  else p.anim = 'idle';
+
+  // poder musical
+  if (p.cooldownT > 0) p.cooldownT -= dt;
+  if (kPower() && p.cooldownT <= 0) usarPoder();
+  if (p.powerT > 0) p.powerT -= dt;
+
+  if (G.velocidadBonusT > 0) G.velocidadBonusT -= dt;
+  if (G.invulnT > 0) G.invulnT -= dt;
+
+  // recolecciones
+  const px = p.x, py = p.y - p.h / 2;
+  for (const c of G.level.corazones) {
+    if (c.tomado) continue;
+    if (Math.abs(px - c[0]) < 34 && Math.abs(py - c[1]) < 44) {
+      c.tomado = true;
+      G.vidaMitades = Math.min(6, G.vidaMitades + 1);
+      G.score += 100;
+      particulas(c[0], c[1], 'corazon', 8);
+      AudioSys.sfxCorazon();
+    }
+  }
+  for (const m of G.level.monedas) {
+    if (m.tomado) continue;
+    if (Math.abs(px - m[0]) < 32 && Math.abs(py - m[1]) < 42) {
+      m.tomado = true;
+      G.score += 50;
+      particulas(m[0], m[1], 'estrella', 6);
+      AudioSys.sfxMoneda();
+    }
+  }
+  for (const tz of G.level.tazas) {
+    if (tz.tomada) continue;
+    if (Math.abs(px - tz[0]) < 34 && Math.abs(py - tz[1]) < 46) {
+      tz.tomada = true;
+      G.velocidadBonusT = 4000;
+      G.score += 75;
+      particulas(tz[0], tz[1], 'dorado', 7);
+      toast('☕ ¡Café! Velocidad extra', 1600);
+      AudioSys.sfxMoneda();
+    }
+  }
+
+  // trampas
+  for (const tr of G.level.trampas) {
+    if (tr.desactivada) continue;
+    if (px + p.w / 2 - 8 > tr.x && px - p.w / 2 + 8 < tr.x + tr.w && p.y > tr.y - 6 && p.y - p.h < tr.y + tr.h) {
+      danio(1);
+    }
+  }
+  // pesados: empujarlos sin poder hace daño; con onda los mueve
+  for (const pe of G.level.pesados) {
+    pe.x += (pe.vx || 0) * (pe.push ? 4 : 1);
+    if (pe.push) pe.push = false;
+    if (pe.x < pe.min || pe.x > pe.max) pe.vx = -(pe.vx || 0.5);
+    if (Math.abs(px - pe.x) < (p.w + pe.w) / 2 - 6 && p.y > pe.y && p.y - p.h < pe.y + pe.h) {
+      if (pe.empujado) { // empujado por onda: inofensivo
+        pe.empujado = false;
+      } else {
+        danio(1);
+        p.vx = (px < pe.x ? -1 : 1) * 5;
+      }
+    }
+  }
+
+  // cámara
+  const objCam = Math.max(0, Math.min(G.level.ancho - W, p.x - W * 0.42));
+  G.camX += (objCam - G.camX) * 0.08;
+  refreshTouchUI();
+
+  // llegar a la meta
+  const meta = G.level.meta;
+  if (Math.abs(p.x - meta.x) < 46 && Math.abs(p.y - meta.y) < 110) {
+    iniciarCelebracion();
+  }
+}
+
+function getSolids() {
+  const arr = G.level.platColisiones.slice();
+  // puentes del piano como sólidos temporales
+  for (const pu of G.puentes) arr.push({ x: pu.x, y: pu.y, w: pu.w, h: 14 });
+  return arr;
+}
+
+function boxHit(p, s) {
+  return p.x + p.w / 2 - 6 > s.x && p.x - p.w / 2 + 6 < s.x + s.w && p.y > s.y && p.y - p.h < s.y + s.h;
+}
+
+function danio(mitades, silencio) {
+  if (G.invulnT > 0) return;
+  G.vidaMitades -= mitades;
+  G.invulnT = 1300;
+  G.shakeT = 300;
+  particulas(G.player.x, G.player.y - 50, 'corazon', 5);
+  AudioSys.sfxDanio();
+  if (silencio) { // respawn en el último suelo seguro
+    G.player.x = Math.max(60, G.player.x - 220);
+    G.player.y = 100; G.player.vy = 0;
+  }
+  if (G.vidaMitades <= 0) gameOver();
+}
+
+/* =====================================================================
+   PODER MUSICAL
+===================================================================== */
+function usarPoder() {
+  const p = G.player;
+  if (p.power === 'saxo') {
+    // ONDAS DORADAS: empujan pesados, desactivan trampas cercanas, impulso de cruce
+    p.cooldownT = 2600;
+    p.powerT = 700;
+    AudioSys.sfxSaxo();
+    spr('he_sax', 0, 0); // noop visual
+    G.ondas.push({ x: p.x + p.dir * 30, y: p.y - p.h * 0.55, r: 12, dir: p.dir, t: 0 });
+    particulas(p.x + p.dir * 30, p.y - 55, 'dorado', 6);
+    // efecto inmediato en rango
+    for (const pe of G.level.pesados) {
+      if (Math.abs(pe.x - p.x) < 300 && Math.sign(pe.x - p.x) === p.dir) { pe.push = true; pe.empujado = true; }
+    }
+    for (const tr of G.level.trampas) {
+      if (!tr.desactivada && Math.abs(tr.x - p.x) < 260 && Math.sign(tr.x - p.x) === p.dir) {
+        tr.desactivada = true;
+        particulas(tr.x + tr.w / 2, tr.y, 'nota', 6);
+        toast('🎷 ¡Trampa desactivada!', 1500);
+      }
+    }
+    // corriente de aire: pequeño impulso hacia adelante para cruzar
+    p.vx = p.dir * Math.max(Math.abs(p.vx), 5.2);
+    p.vy = Math.min(p.vy, -3.2);
+  } else {
+    // NOTAS DEL PIANO: puentes temporales en el aire según el punto al que mira/salta
+    p.cooldownT = 3000;
+    p.powerT = 700;
+    AudioSys.sfxPiano();
+    const px = p.x + p.dir * 90;
+    const py = Math.max(140, Math.min(H - 120, p.y - 30));
+    const yaExiste = G.puentes.some(pu => Math.abs(pu.x - (px - 70)) < 40 && Math.abs(pu.y - py) < 40);
+    if (!yaExiste) {
+      G.puentes.push({ x: px - 70, y: py, w: 140, vida: 6000, notaT: 0 });
+      particulas(px, py - 10, 'nota', 10);
+      toast('🎹 ¡Puente de notas!', 1500);
+    }
+  }
+}
+
+function drawPoderes(t) {
+  // ondas del saxofón
+  for (const o of G.ondas) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,205,90,${Math.max(0, 1 - o.t)})`;
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 3; i++) {
+      const r = o.r - i * 16;
+      if (r <= 0) continue;
+      ctx.beginPath();
+      ctx.arc(o.x - G.camX, o.y, r, -0.7, 0.7);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // puentes de piano
+  for (const pu of G.puentes) {
+    const alpha = Math.min(1, pu.vida / 1500);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = 'rgba(160,140,255,.9)'; ctx.shadowBlur = 16;
+    const g = ctx.createLinearGradient(pu.x - G.camX, pu.y, pu.x + pu.w - G.camX, pu.y);
+    g.addColorStop(0, '#8f7ae0'); g.addColorStop(0.5, '#c9b8ff'); g.addColorStop(1, '#8f7ae0');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.roundRect(pu.x - G.camX, pu.y, pu.w, 14, 7); ctx.fill();
+    // teclas
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(30,20,50,.6)';
+    for (let i = 10; i < pu.w - 6; i += 18) ctx.fillRect(pu.x - G.camX + i, pu.y + 1, 6, 7);
+    ctx.restore();
+    // notas flotando
+    if (Math.floor(t / 400) % 2 === 0) sprAlpha('nota_azul', pu.x + (pu.w / 2) - G.camX, pu.y - 8 + Math.sin(t / 300) * 4, alpha * 0.8, false, 0.3);
+  }
+}
+
+/* =====================================================================
+   CELEBRACIÓN (reencuentro)
+===================================================================== */
+function iniciarCelebracion() {
+  if (G.estado !== 'jugando') return;
+  G.estado = 'celebracion';
+  G.celebrationT = 0;
+  AudioSys.sfxVictoria();
+  particulas(G.player.x, G.player.y - 120, 'corazon', 26);
+  particulas(G.player.x + 30, G.player.y - 100, 'dorado', 14);
+}
+function updateCelebracion(dt) {
+  G.celebrationT += dt;
+  // los dos se acercan hasta quedar lado a lado, separados y mirándose
+  const p = G.player, npc = G.npc;
+  const midX = (p.x + npc.x) / 2;
+  p.x += (midX - 70 - p.x) * 0.05;   // Él/un jugador a la izquierda
+  p.dir = 1;
+  npc.x += (midX + 70 - npc.x) * 0.05; // la otra pareja a la derecha
+  npc.dir = -1;
+  if (G.celebrationT % 500 < dt) {
+    particulas(midX + (Math.random() - 0.5) * 120, G.level.meta.y - 130 - Math.random() * 60, 'corazon', 3);
+  }
+  const hop = Math.abs(Math.sin(G.celebrationT / 180)) * 26;
+  G._hopP = hop;
+  if (G.celebrationT > 3000) {
+    G.score += 500 + G.vidaMitades * 100;
+    if (G.nivelIdx >= NIVELES.length - 1) victoriaFinal();
+    else {
+      G.nivelIdx++;
+      cargarNivel(G.nivelIdx);
+      G.estado = 'jugando';
+    }
+  }
+}
+function drawCelebracion() {
+  const p = G.player, npc = G.npc;
+  const hop = G._hopP || 0;
+  const hopNpc = Math.abs(Math.sin(G.celebrationT / 180 + Math.PI)) * 26; // saltan alternando
+  // jugador (izquierda, mirando a la derecha)
+  const pSprite = (G.personaje === 'he')
+    ? (Math.floor(G.celebrationT / 220) % 2 ? 'he_jump' : 'he_grande')
+    : (Math.floor(G.celebrationT / 220) % 2 ? 'ella_g_jump' : 'ella_g_idle');
+  sprXY(pSprite, p.x - G.camX, p.y - hop, false, 0.75, 0.75);
+  // pareja (derecha, mirando a la izquierda)
+  const nSprite = (G.personaje === 'he')
+    ? (Math.floor(G.celebrationT / 220) % 2 ? 'ella_g_festejo2' : 'ella_g_idle')
+    : (Math.floor(G.celebrationT / 220) % 2 ? 'he_jump' : 'he_grande');
+  sprXY(nSprite, npc.x - G.camX, npc.y - hopNpc, true, 0.75, 0.75);
+  // corazón grande flotando entre los dos (arriba, sin taparlos)
+  const s = 1 + Math.sin(G.celebrationT / 200) * 0.12;
+  sprAlpha('corazon', (p.x + npc.x) / 2 - G.camX, Math.min(p.y, npc.y) - 150, 1, false, 0.8 * s);
+  ctx.fillStyle = 'rgba(255,255,255,.95)';
+  ctx.font = 'bold 30px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('¡Se reencontraron!', W / 2, 130);
+}
+
+/* =====================================================================
+   HUD
+===================================================================== */
+function drawHUD() {
+  // fondo suave superior
+  ctx.fillStyle = 'rgba(20,10,35,.45)';
+  ctx.beginPath(); ctx.roundRect(10, 10, 300, 96, 12); ctx.fill();
+  // corazones (3, cada uno = 2 mitades)
+  for (let i = 0; i < 3; i++) {
+    const x = 40 + i * 52, y = 42;
+    if (G.vidaMitades >= (i + 1) * 2) spr('corazon', x, y, false, 0.42);
+    else if (G.vidaMitades === i * 2 + 1) {
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 24, y - 40, 24, 44); ctx.clip();
+      spr('corazon', x, y, false, 0.42); ctx.restore();
+      sprAlpha('corazon', x, y, 0.22, false, 0.42);
+    } else sprAlpha('corazon', x, y, 0.18, false, 0.42);
+  }
+  // puntuación
+  ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 20px "Segoe UI", sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('★ ' + G.score, 22, 88);
+  // nivel
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '14px "Segoe UI", sans-serif';
+  ctx.fillText('Nivel ' + (G.nivelIdx + 1) + '/3', 130, 88);
+  // indicador de poder + cooldown
+  const p = G.player;
+  const px = W - 92, py = 54;
+  ctx.fillStyle = 'rgba(20,10,35,.45)';
+  ctx.beginPath(); ctx.roundRect(px - 34, py - 34, 96, 92, 12); ctx.fill();
+  const icon = p.power === 'saxo' ? 'saxo_icon' : 'piano_icon';
+  spr(icon, px + 14, py + 26, false, 0.5);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 13px "Segoe UI"'; ctx.textAlign = 'center';
+  ctx.fillText(p.power === 'saxo' ? 'SAXO' : 'PIANO', px + 14, py + 46);
+  if (p.cooldownT > 0) {
+    const frac = p.cooldownT / (p.power === 'saxo' ? 2600 : 3000);
+    ctx.fillStyle = 'rgba(10,5,20,.65)';
+    ctx.beginPath();
+    ctx.moveTo(px + 14, py - 4);
+    ctx.arc(px + 14, py - 4, 34, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 15px "Segoe UI"';
+    ctx.fillText(Math.ceil(p.cooldownT / 1000) + 's', px + 14, py + 4);
+  } else {
+    ctx.fillStyle = '#8dff9d'; ctx.font = 'bold 12px "Segoe UI"';
+    ctx.fillText('LISTO', px + 14, py - 40);
+  }
+  // toast de mensajes
+  if (G.toast && performance.now() < G.toast.t) {
+    const a = Math.min(1, (G.toast.t - performance.now()) / 500);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = 'bold 19px "Segoe UI"'; ctx.textAlign = 'center';
+    const tw = ctx.measureText(G.toast.txt).width + 44;
+    ctx.fillStyle = 'rgba(25,12,40,.8)';
+    ctx.beginPath(); ctx.roundRect(W / 2 - tw / 2, 116, tw, 40, 20); ctx.fill();
+    ctx.fillStyle = '#ffe9f2';
+    ctx.fillText(G.toast.txt, W / 2, 143);
+    ctx.restore();
+  }
+}
+
+/* =====================================================================
+   BUCLE PRINCIPAL
+===================================================================== */
+let lastT = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(50, t - lastT); lastT = t;
+  if (!ATLAS) return;
+
+  ctx.save();
+  if (G.shakeT > 0) {
+    G.shakeT -= dt;
+    ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+  }
+
+  if (G.estado === 'menu') {
+    drawFondoMenu(t);
+    ctx.restore();
+    return;
+  }
+
+  drawFondo();
+  drawDecor();
+  for (const p of G.level.plataformas) drawPlataforma(p);
+  drawPoderes(t);
+  drawObjetos(t);
+
+  if (G.estado === 'jugando') {
+    updatePlayer(dt);
+    // actualizar puentes
+    for (const pu of G.puentes) pu.vida -= dt;
+    G.puentes = G.puentes.filter(pu => pu.vida > 0);
+    // jugador
+    const p = G.player;
+    const sprite = spriteJugador();
+    const blink = (G.invulnT > 0 && Math.floor(t / 90) % 2 === 0);
+    if (!blink) {
+      sprXY(sprite, p.x - G.camX, p.y, p.dir === -1, 0.75, 0.75);
+    }
+    // estela de café
+    if (G.velocidadBonusT > 0 && Math.floor(t / 120) % 2 === 0) {
+      particulas(p.x - p.dir * 20, p.y - 30, 'dorado', 1);
+    }
+  } else if (G.estado === 'celebracion') {
+    updateCelebracion(dt);
+    drawCelebracion();
+  }
+
+  // partículas
+  for (const pt of G.particulas) {
+    pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.05; pt.life -= pt.decay;
+    if (pt.life > 0) dibujarParticula(pt);
+  }
+  G.particulas = G.particulas.filter(pt => pt.life > 0);
+
+  // ondas del saxo
+  for (const o of G.ondas) { o.r += 3.4; o.t += 0.02; o.x += o.dir * 2.2; }
+  G.ondas = G.ondas.filter(o => o.t < 1);
+
+  if (G.estado === 'jugando' || G.estado === 'celebracion') drawHUD();
+
+  // viñeta romántica
+  const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.55, W / 2, H / 2, H);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(30,5,30,.35)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
+  ctx.restore();
+}
+
+function spriteJugador() {
+  const p = G.player;
+  if (p.powerT > 0) return p.power === 'saxo' ? 'he_sax' : 'ella_piano';
+  if (G.personaje === 'he') {
+    if (p.anim === 'jump') return 'he_jump';
+    if (p.anim === 'run') return ['he_run1', 'he_run2', 'he_run3', 'he_run4'][Math.floor(p.frameT / 110) % 4];
+    return ['he_idle', 'he_idle2'][Math.floor(p.frameT / 600) % 2];
+  } else {
+    if (p.anim === 'jump') return 'ella_g_jump';
+    if (p.anim === 'run') return ['ella_g_run1', 'ella_g_run2', 'ella_g_run3'][Math.floor(p.frameT / 110) % 3];
+    return ['ella_g_idle', 'ella_idle'][Math.floor(p.frameT / 600) % 2];
+  }
+}
+
+// Fondo animado del menú
+let menuT = 0;
+function drawFondoMenu(t) {
+  menuT = t;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#2a1650'); g.addColorStop(0.6, '#5b2a6e'); g.addColorStop(1, '#a04a70');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // estrellas
+  for (let i = 0; i < 60; i++) {
+    const sx = (i * 137.5) % W, sy = (i * 61.7) % H;
+    const tw = 0.3 + 0.7 * Math.abs(Math.sin(t / 800 + i));
+    ctx.fillStyle = `rgba(255,255,230,${tw * 0.8})`;
+    ctx.fillRect(sx, sy, 2, 2);
+  }
+  // corazones flotando de fondo
+  for (let i = 0; i < 8; i++) {
+    const yy = H - ((t / 28 + i * 130) % (H + 80));
+    const xx = (i * 220 + Math.sin(t / 900 + i) * 40) % W;
+    sprAlpha('corazon', xx, yy + 20, 0.16, false, 0.3 + (i % 3) * 0.12);
+  }
+}
+
+/* =====================================================================
+   FLUJO DE PANTALLAS
+===================================================================== */
+document.getElementById('cardHe').addEventListener('click', () => {
+  G.personaje = 'he';
+  document.getElementById('cardHe').classList.add('sel');
+  document.getElementById('cardElla').classList.remove('sel');
+});
+document.getElementById('cardElla').addEventListener('click', () => {
+  G.personaje = 'ella';
+  document.getElementById('cardElla').classList.add('sel');
+  document.getElementById('cardHe').classList.remove('sel');
+});
+document.getElementById('btnPlay').addEventListener('click', () => {
+  AudioSys.init();
+  empezarJuego();
+});
+document.getElementById('btnRetry').addEventListener('click', () => {
+  screenGameOver.classList.add('hidden');
+  G.score = Math.max(0, G.score - 200);
+  cargarNivel(G.nivelIdx);
+  G.estado = 'jugando';
+  refreshTouchUI();
+});
+document.getElementById('btnMenu').addEventListener('click', () => {
+  screenGameOver.classList.add('hidden');
+  G.estado = 'menu';
+  screenTitle.classList.remove('hidden');
+});
+document.getElementById('btnAgain').addEventListener('click', () => {
+  screenVictory.classList.add('hidden');
+  G.nivelIdx = 0; G.score = 0;
+  screenTitle.classList.remove('hidden');
+  G.estado = 'menu';
+});
+
+function empezarJuego() {
+  screenTitle.classList.add('hidden');
+  G.nivelIdx = 0;
+  G.score = 0;
+  cargarNivel(0);
+  G.estado = 'jugando';
+  refreshTouchUI();
+}
+
+function gameOver() {
+  G.estado = 'gameover';
+  AudioSys.sfxGameOver();
+  setTimeout(() => screenGameOver.classList.remove('hidden'), 500);
+}
+
+function victoriaFinal() {
+  G.estado = 'victoria';
+  document.getElementById('vicMsg').textContent =
+    `Tras el parque, la cafetería y el mirador estrellado, la música los trajo de nuevo uno del otro. Puntuación final: ${G.score} ★`;
+  screenVictory.classList.remove('hidden');
+  // lluvia de corazones en el canvas detrás
+  for (let i = 0; i < 40; i++) {
+    setTimeout(() => particulas(Math.random() * W + G.camX, -20, 'corazon', 2), i * 90);
+  }
+}
+
+/* =====================================================================
+   ARRANQUE
+===================================================================== */
+loadAtlas().catch(e => {
+  document.querySelector('.subtitle').textContent =
+    '⚠ No se pudieron cargar los sprites — ejecuta "node cortar_sprites.js" en la carpeta del juego.';
+  console.error(e);
+});
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

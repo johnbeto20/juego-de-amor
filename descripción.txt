@@ -1,0 +1,27 @@
+Crea un videojuego 2D completo en un solo archivo HTML (usando HTML5 Canvas, CSS y JavaScript puro, sin dependencias externas ni imágenes externas, dibujando todos los gráficos mediante código/Canvas API) titulado **"Juntos es mejor"**.
+
+### 1. Concepto y Objetivo del Juego
+Es un juego de plataformas y puzles románticos donde dos personajes deben superar obstáculos para reencontrarse al final de cada nivel. Al inicio, en la pantalla de título, el jugador puede elegir controlar a **Él** o a **Ella** (el personaje no seleccionado esperará en la meta del nivel).
+
+### 2. Mecánicas de Juego y Controles
+* **Movimiento:** Flechas del teclado o teclas `A`/`D` para moverse a los lados, `Espacio` o `W`/`Flecha Arriba` para saltar.
+* **Sistema de Energía (Corazones):** El jugador tiene una barra de vida representada por 3 corazones en la esquina superior izquierda. Chocar con obstáculos o caer en trampas resta medio o un corazón. Por el nivel habrá **corazones flotantes** recolectables que restauran energía y suman puntos.
+* **Poderes Musicales (Tecla `E` o `Z`):**
+  * **Si juegas con Él (Poder del Saxofón):** Al activarlo, emite ondas sonoras doradas hacia adelante que empujan obstáculos pesados, desactivan trampas temporales o crean corrientes de aire para cruzar abismos.
+  * **Si juegas con Ella (Poder del Piano):** Al activarlo, aparecen notas musicales flotantes que forman puentes temporales en el aire o plataformas brillantes para alcanzar zonas altas.
+  * *Nota:* Los poderes tienen un breve tiempo de recarga (cooldown) visualizado en pantalla.
+
+### 3. Estructura de Niveles (3 Niveles Temáticos)
+Diseña 3 niveles progresivos con paletas de colores y fondos dibujados en Canvas acordes a cada temática:
+* **Nivel 1: El Parque al Atardecer (Primera Cita).** Fondo con tonos cálidos (naranjas y violetas), árboles, bancas y faroles. Tutorial suave con saltos básicos, recolección de corazones y uso inicial del instrumento.
+* **Nivel 2: La Cafetería Bohemios (Tarde de Lluvia).** Interior acogedor con ventanas donde se ve llover, mesas como plataformas, tazas de café que dan impulso de velocidad y obstáculos que requieren combinar saltos con el poder musical.
+* **Nivel 3: Mirador Estrellado (Noche Romántica).** Fondo nocturno con cielo estrellado, luna brillante y plataformas flotantes. Nivel desafiante que exige dominar el saxofón o el piano para cruzar hasta la cima.
+
+### 4. Audio y Efectos Visuales
+* **Música y Efectos de Sonido (Web Audio API):** Genera melodías suaves de fondo (estilo chiptune/lo-fi romántico) y efectos de sonido sintetizados para los saltos, la recolección de corazones, las notas de saxofón/piano y el sonido de victoria al encontrarse. Incluye un botón para silenciar/activar el audio.
+* **Efectos Visuales:** Partículas de corazones y notas musicales al usar poderes o al completar un nivel. Al tocar al otro personaje al final del nivel, muestra una pequeña animación de celebración antes de pasar al siguiente escenario o a la pantalla de victoria final.
+
+### 5. Interfaz y Pantallas
+* **Pantalla de Inicio:** Título estilizado, selector visual interactivo para elegir entre "Él (Saxofón)" o "Ella (Piano)", y botón de "Jugar".
+* **HUD durante el juego:** Corazones de vida, nivel actual, indicador de recarga del instrumento y puntuación.
+* **Pantallas de Fin:** Pantalla de "Game Over" (con opción de reintentar el nivel actual) y pantalla de "Victoria Final" celebrando el reencuentro.

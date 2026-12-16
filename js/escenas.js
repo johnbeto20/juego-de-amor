@@ -1,0 +1,830 @@
+'use strict';
+/* =====================================================================
+   ESCENAS — historia, cinemáticas, pantallas y bucle principal
+===================================================================== */
+
+// ---------- Texto del guion con variables y condiciones ----------
+function textoGuion(txt) {
+  const n = G.colec.filter(Boolean).length;
+  return txt.replace(/\{el\}/g, NOMBRES.he).replace(/\{ella\}/g, NOMBRES.ella).replace(/\{perro\}/g, PERRO)
+    .replace(/\{n\}/g, n).replace(/\{N\}/g, 5).replace(/\{otro\}/g, NOMBRES[otroDe(G.personaje)]);
+}
+function filtrarLineas(lineas) {
+  const n = G.colec.filter(Boolean).length;
+  return lineas.filter(l => {
+    switch (l[3]) {
+      case 'todos': return n === 5;
+      case 'algunos': return n > 0 && n < 5;
+      case 'ninguno': return n === 0;
+      case 'recuerdo': return G.recuerdo;
+      case 'sinRecuerdo': return !G.recuerdo;
+      default: return true;
+    }
+  });
+}
+
+/* =====================================================================
+   SECUENCIADOR: una escena es una lista de pasos que se ejecutan en orden
+===================================================================== */
+const Escena = {
+  pasos: [], actual: null,
+  iniciar(pasos) { this.pasos = pasos.slice(); this.actual = null; this.siguiente(); },
+  siguiente() { this.actual = this.pasos.shift() || null; if (this.actual && this.actual.inicio) this.actual.inicio(); },
+  actualizar() { const a = this.actual; if (a && a.actualizar() && this.actual === a) { if (a.fin) a.fin(); if (this.actual === a) this.siguiente(); } },
+  dibujar() { if (this.actual && this.actual.dibujar) this.actual.dibujar(); },
+  saltar() { const a = this.actual; if (!a) return; if (a.fin) a.fin(); if (this.actual === a) this.siguiente(); },
+};
+const pasoAccion = fn => ({ hecho: false, actualizar() { this.hecho = true; fn(); return true; }, fin() { if (!this.hecho) { this.hecho = true; fn(); } } });
+const pasoEspera = ms => ({ t: 0, actualizar() { this.t += PASO; return this.t >= ms; } });
+function pasoAnim(o) {
+  return {
+    t: 0,
+    inicio() { this.t = 0; if (o.inicio) o.inicio.call(this); },
+    actualizar() { this.t += PASO; const r = o.paso ? o.paso.call(this, this.t) : false; return r === true || (o.dur && this.t >= o.dur); },
+    dibujar() { if (o.dibujar) o.dibujar.call(this, this.t); },
+    fin() { if (o.fin) o.fin.call(this); },
+  };
+}
+
+// ---------- Diálogos: modo 'chat' (celular) o 'cara' (en persona, con retratos) ----------
+function pasoDialogo(crudas, modo) {
+  return {
+    modo, lineas: [], i: 0, chars: 0, espera: 0, t: 0,
+    inicio() {
+      this.lineas = filtrarLineas(crudas).map(l => ({ quien: l[0], emo: l[1], txt: textoGuion(l[2]) }));
+      this.i = 0; this.chars = 0; this.t = 0;
+      this.espera = this.esperaPara(this.lineas[0]);
+      AudioSys.atenuar(0.55);
+    },
+    esperaPara(l) { return (modo === 'chat' && l && l.quien !== G.personaje) ? 750 : modo === 'chat' ? 200 : 0; },
+    actualizar() {
+      if (!this.lineas.length) { AudioSys.atenuar(1); return true; }
+      this.t += PASO;
+      const l = this.lineas[this.i];
+      if (this.espera > 0) {
+        this.espera -= PASO;
+        if (this.espera <= 0) { AudioSys.sfxPop(); if (modo === 'chat') this.chars = l.txt.length; }
+        tomar('avanzar');
+        return false;
+      }
+      const antes = Math.floor(this.chars);
+      this.chars = Math.min(l.txt.length, this.chars + 0.9);
+      if (Math.floor(this.chars) !== antes && antes % 3 === 0) AudioSys.sfxBlip(l.quien);
+      if (modo === 'cara' && G.L) { // quien habla gesticula
+        for (const a of [G.player, G.npc]) {
+          if (a.pose || a.anim === 'festejo' || a.anim === 'tocar') continue;
+          setAnim(a, a.tipo === l.quien && this.chars < l.txt.length ? 'hablar' : 'idle');
+        }
+      }
+      if (tomar('avanzar')) {
+        if (this.chars < l.txt.length) this.chars = l.txt.length;
+        else {
+          this.i++; this.chars = 0;
+          if (this.i >= this.lineas.length) { AudioSys.atenuar(1); return true; }
+          this.espera = this.esperaPara(this.lineas[this.i]);
+        }
+      }
+      return false;
+    },
+    fin() {
+      AudioSys.atenuar(1);
+      if (modo === 'cara' && G.L) for (const a of [G.player, G.npc]) if (!a.pose && a.anim === 'hablar') setAnim(a, 'idle');
+    },
+    dibujar() { if (modo === 'chat') dibujarChat(this); else dibujarCajaDialogo(this); },
+  };
+}
+
+function modoTactil() { return esTactil || window.innerWidth <= 900; }
+function textoAyudaEscena() { return modoTactil() ? 'Toca para continuar · ⏭ para saltar' : 'Espacio / toque: continuar · Esc: saltar'; }
+
+function dibujarRetrato(quien, emo, cx, cy, r, mirarIzq) {
+  ctx.save();
+  const g = ctx.createRadialGradient(cx, cy - 10, 4, cx, cy, r);
+  g.addColorStop(0, quien === 'he' ? '#6a8ad8' : '#e07aa8'); g.addColorStop(1, quien === 'he' ? '#2b3a6e' : '#6e2a52');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.clip();
+  spr((CARAS[quien] && CARAS[quien][emo]) || CARAS[quien].normal, cx, cy + r * 0.12, { h: r * 2.05, medio: true, flip: mirarIzq });
+  ctx.restore();
+  ctx.strokeStyle = '#ffd36e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke(); ctx.lineWidth = 1;
+}
+
+function dibujarCajaDialogo(s) {
+  const l = s.lineas[s.i]; if (!l) return;
+  const narr = l.quien === 'narr', izq = !narr && l.quien === G.personaje;
+  // la caja va arriba para no tapar a la pareja; si la escena ocurre en lo alto (mirador), va abajo
+  const arriba = !G.L || !G.player || Math.min(G.player.y, G.npc.y) > 330;
+  const BY = arriba ? 20 : 386, BH = 136;
+  ctx.save();
+  ctx.fillStyle = 'rgba(22,10,38,.93)'; rrect(ctx, 30, BY, 900, BH, 18); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,158,203,.7)'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+  let tx = W / 2, tw = 800;
+  if (!narr) {
+    const cx = izq ? 104 : 856;
+    dibujarRetrato(l.quien, l.emo, cx, BY + BH / 2, 52, !izq);
+    ctx.font = `bold 17px ${FUENTE}`;
+    const nombre = NOMBRES[l.quien], nw = ctx.measureText(nombre).width + 30;
+    const nx = izq ? 60 : 900 - nw, ny = arriba ? BY + BH - 12 : BY - 18;
+    ctx.fillStyle = l.quien === 'he' ? '#5b7bd5' : '#e0609a'; rrect(ctx, nx, ny, nw, 30, 12); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(nombre, nx + 15, ny + 21);
+    tx = izq ? 182 : 62; tw = 700;
+  }
+  ctx.font = narr ? `italic 20px ${FUENTE}` : `19px ${FUENTE}`;
+  ctx.fillStyle = narr ? '#ffe3f0' : '#fff';
+  ctx.textAlign = narr ? 'center' : 'left';
+  const lineas = envolverTexto(ctx, l.txt, tw);
+  let resto = Math.floor(s.chars);
+  const y0 = BY + 62 - (lineas.length - 1) * 13;
+  lineas.forEach((ln, i) => {
+    if (resto <= 0) return;
+    ctx.fillText(ln.slice(0, resto), tx, y0 + i * 27);
+    resto -= ln.length + 1;
+  });
+  if (s.chars >= l.txt.length && Math.floor(G.tiempo / 350) % 2 === 0) {
+    ctx.fillStyle = '#ffd36e'; ctx.font = `bold 18px ${FUENTE}`; ctx.textAlign = 'center';
+    ctx.fillText('▶', izq || narr ? 900 : 780, BY + BH - 14);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.font = `12px ${FUENTE}`; ctx.textAlign = 'center';
+  ctx.fillText(textoAyudaEscena(), W / 2, BY + BH - 8);
+  ctx.restore();
+}
+
+function dibujarChat(s) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,5,20,.66)'; ctx.fillRect(0, 0, W, H);
+  const otro = otroDe(G.personaje);
+  // retratos grandes a los lados del celular
+  spr(otro === 'he' ? 'he_grande' : 'ella_grande', 150, 500, { h: 330, centro: true, alpha: 0.95 });
+  spr(G.personaje === 'he' ? 'he_grande' : 'ella_grande', 810, 500, { h: 330, centro: true, flip: true, alpha: 0.95 });
+  const gu = GUION[G.nivelIdx];
+  ctx.fillStyle = '#ffd36e'; ctx.font = `bold 15px ${FUENTE}`; ctx.textAlign = 'center';
+  ctx.fillText(`${gu.titulo} · ${gu.lema}`, 150, 40);
+  ctx.fillStyle = '#fff'; ctx.font = `bold 22px ${FUENTE}`; ctx.fillText(gu.subtitulo, 150, 68);
+
+  const px = 300, py = 16, pw = 360, ph = 508;
+  ctx.fillStyle = '#16101f'; rrect(ctx, px, py, pw, ph, 38); ctx.fill();
+  ctx.strokeStyle = '#4a3a66'; ctx.lineWidth = 3; ctx.stroke(); ctx.lineWidth = 1;
+  const g = ctx.createLinearGradient(0, py, 0, py + ph);
+  g.addColorStop(0, '#2d1f44'); g.addColorStop(1, '#1b1330');
+  ctx.fillStyle = g; rrect(ctx, px + 12, py + 14, pw - 24, ph - 28, 28); ctx.fill();
+  ctx.fillStyle = '#16101f'; rrect(ctx, px + pw / 2 - 40, py + 14, 80, 16, 8); ctx.fill();
+  // cabecera
+  ctx.save(); ctx.beginPath(); ctx.arc(px + 50, py + 62, 21, 0, 7); ctx.fillStyle = '#5a3a7a'; ctx.fill(); ctx.clip();
+  spr(otro === 'he' ? 'cara_el_icono' : 'cara_ella_icono', px + 50, py + 64, { h: 46, medio: true }); ctx.restore();
+  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `bold 16px ${FUENTE}`; ctx.fillText(NOMBRES[otro] + ' 💕', px + 80, py + 58);
+  ctx.fillStyle = '#8dff9d'; ctx.beginPath(); ctx.arc(px + 85, py + 72, 4, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = `12px ${FUENTE}`; ctx.fillText('en línea', px + 94, py + 76);
+  ctx.textAlign = 'right'; ctx.fillText(['18:42', '17:15', '21:08'][G.nivelIdx] || '', px + pw - 30, py + 40);
+  ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.beginPath(); ctx.moveTo(px + 20, py + 92); ctx.lineTo(px + pw - 20, py + 92); ctx.stroke();
+
+  // mensajes (de abajo hacia arriba)
+  const top = py + 98, bottom = py + ph - 70;
+  ctx.save(); ctx.beginPath(); ctx.rect(px + 12, top, pw - 24, bottom - top); ctx.clip();
+  ctx.font = `15px ${FUENTE}`;
+  const visibles = s.lineas.slice(0, s.espera > 0 ? s.i : s.i + 1);
+  const burbujas = visibles.map(l => ({ l, lineas: envolverTexto(ctx, l.txt, 220) }));
+  let y = bottom - 8;
+  const siguiente = s.lineas[s.i];
+  if (s.espera > 0 && siguiente && siguiente.quien !== G.personaje) { // "escribiendo..."
+    ctx.fillStyle = '#f4ecf8'; rrect(ctx, px + 26, y - 34, 64, 30, 15); ctx.fill();
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = `rgba(90,60,120,${0.4 + 0.6 * (Math.floor(G.tiempo / 200) % 3 === i ? 1 : 0)})`; ctx.beginPath(); ctx.arc(px + 44 + i * 14, y - 19, 4, 0, 7); ctx.fill(); }
+    y -= 44;
+  }
+  for (let k = burbujas.length - 1; k >= 0 && y > top - 100; k--) {
+    const b = burbujas[k], mio = b.l.quien === G.personaje;
+    const bw = Math.max(...b.lineas.map(t => ctx.measureText(t).width)) + 24, bh = b.lineas.length * 20 + 16;
+    const bx = mio ? px + pw - 26 - bw : px + 26;
+    y -= bh;
+    ctx.fillStyle = mio ? '#ff8fbf' : '#f4ecf8'; rrect(ctx, bx, y, bw, bh, 14); ctx.fill();
+    ctx.fillStyle = mio ? '#3a0a22' : '#2a1030'; ctx.textAlign = 'left';
+    b.lineas.forEach((t, i) => ctx.fillText(t, bx + 12, y + 22 + i * 20));
+    y -= 10;
+  }
+  ctx.restore();
+  // barra inferior
+  ctx.fillStyle = 'rgba(255,255,255,.08)'; rrect(ctx, px + 24, py + ph - 60, pw - 90, 34, 17); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.font = `13px ${FUENTE}`; ctx.textAlign = 'left'; ctx.fillText('Escribe un mensaje…', px + 40, py + ph - 38);
+  spr('corazon', px + pw - 44, py + ph - 43, { h: 26, medio: true });
+  // indicación
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = `13px ${FUENTE}`; ctx.textAlign = 'center';
+  const ultimo = s.i >= s.lineas.length - 1 && s.espera <= 0;
+  ctx.fillText(ultimo ? (modoTactil() ? '▶ ¡En marcha! (toca)' : '▶ ¡En marcha! (Espacio / toque)') : textoAyudaEscena(), W / 2, H - 4);
+  ctx.restore();
+}
+
+// ---------- Prólogo narrado ----------
+function pasoNarracion(slides) {
+  return {
+    i: 0, chars: 0, t: 0,
+    inicio() { this.i = 0; this.chars = 0; this.t = 0; },
+    actualizar() {
+      this.t += PASO;
+      const txt = textoGuion(slides[this.i].txt);
+      const antes = Math.floor(this.chars);
+      this.chars = Math.min(txt.length, this.chars + 0.8);
+      if (Math.floor(this.chars) !== antes && antes % 4 === 0) AudioSys.sfxBlip('narr');
+      if (tomar('avanzar')) {
+        if (this.chars < txt.length) this.chars = txt.length;
+        else { this.i++; this.chars = 0; this.t = 0; if (this.i >= slides.length) return true; }
+      }
+      return false;
+    },
+    dibujar() {
+      const sl = slides[Math.min(this.i, slides.length - 1)], tt = G.tiempo;
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      if (sl.oscuro) { g.addColorStop(0, '#120818'); g.addColorStop(1, '#3a1030'); }
+      else { g.addColorStop(0, '#2a1650'); g.addColorStop(0.6, '#5b2a6e'); g.addColorStop(1, '#a04a70'); }
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      for (const e of ESTRELLAS_FONDO) { ctx.fillStyle = `rgba(255,255,230,${0.2 + 0.5 * Math.abs(Math.sin(tt / 800 + e.f))})`; ctx.fillRect(e.x, e.y * 0.8, 2, 2); }
+      const aparece = clamp(this.t / 500, 0, 1);
+      const n = sl.imgs.length;
+      sl.imgs.forEach((im, k) => {
+        const grande = im.endsWith('grande');
+        const h = grande ? 290 : im.startsWith('nota') ? 90 : im === 'corazon' ? 120 : 170;
+        const x = W / 2 + (k - (n - 1) / 2) * (n > 2 ? 230 : 260);
+        let y = 340, rot = 0;
+        if (sl.oscuro) { y -= 40 + Math.sin(tt / 200 + k) * 6; rot = Math.sin(tt / 150 + k) * 0.2; }
+        if (im === 'corazon') { const kk = 1 + Math.sin(tt / 220) * 0.08; spr(im, x, 250, { h: h * kk, medio: true, alpha: aparece }); return; }
+        if (sl.oscuro) {
+          const gg = ctx.createRadialGradient(x, y - h / 2, 4, x, y - h / 2, h); gg.addColorStop(0, 'rgba(150,40,150,.5)'); gg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(x, y - h / 2, h, 0, 7); ctx.fill();
+        }
+        spr(im, x + (sl.oscuro ? (Math.random() - 0.5) * 2 : 0), y, { h, centro: true, rot, alpha: aparece, flip: im === 'perro' });
+      });
+      ctx.fillStyle = 'rgba(20,8,35,.82)'; rrect(ctx, 80, 370, 800, 130, 18); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,211,110,.5)'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+      ctx.font = `20px ${FUENTE}`; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+      const txt = textoGuion(sl.txt);
+      const lineas = envolverTexto(ctx, txt, 740);
+      let resto = Math.floor(this.chars);
+      lineas.forEach((ln, i) => { if (resto > 0) ctx.fillText(ln.slice(0, resto), W / 2, 418 + i * 30 - (lineas.length - 2) * 12); resto -= ln.length + 1; });
+      for (let i = 0; i < slides.length; i++) { ctx.fillStyle = i === this.i ? '#ffd36e' : 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.arc(W / 2 - (slides.length - 1) * 10 + i * 20, 520, 4, 0, 7); ctx.fill(); }
+      ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.font = `12px ${FUENTE}`; ctx.textAlign = 'right';
+      ctx.fillText(textoAyudaEscena(), W - 20, 528);
+    },
+    fin() {},
+  };
+}
+
+/* =====================================================================
+   FLUJO DE CAPÍTULOS
+===================================================================== */
+function empezarJuego(capitulo) {
+  ocultarPantallas();
+  G.puntos = 0;
+  if (capitulo > 0) {
+    try { if (+localStorage.getItem('juntos_capitulo') === capitulo) G.puntos = +(localStorage.getItem('juntos_puntos') || 0); } catch (e) { /* sin almacenamiento */ }
+    iniciarCapitulo(capitulo); return;
+  }
+  G.L = null; G.estado = 'escena';
+  AudioSys.musicaTema('menu');
+  Escena.iniciar([pasoNarracion(PROLOGO), pasoAccion(() => iniciarCapitulo(0))]);
+}
+
+function iniciarCapitulo(i) {
+  G.nivelIdx = i;
+  cargarNivel(i);
+  G.props = [];
+  G.estado = 'escena';
+  AudioSys.musicaTema(NIVELES[i].tema);
+  actualizarCamara(undefined, true);
+  try {
+    const guardado = +(localStorage.getItem('juntos_capitulo') || 0);
+    if (i >= guardado) { localStorage.setItem('juntos_capitulo', i); localStorage.setItem('juntos_puntos', G.puntos); } // puntos al empezar el capítulo
+  } catch (e) { /* sin almacenamiento */ }
+  Escena.iniciar([
+    pasoEspera(250),
+    pasoDialogo(GUION[i].intro[G.personaje], 'chat'),
+    pasoAccion(() => { G.estado = 'jugando'; G.tituloT = 2800; AudioSys.sfxLadrido(); refrescarTactil(); }),
+  ]);
+  refrescarTactil();
+}
+
+// Caminar (con física) hasta un punto; devuelve true al llegar
+function caminarHacia(a, x, vel) {
+  const d = x - a.x;
+  a.vy += PJ[a.tipo].grav;
+  if (Math.abs(d) > 3) { a.vx = Math.sign(d) * Math.min(Math.abs(d), vel); a.dir = Math.sign(d); setAnim(a, 'caminar'); }
+  else { a.vx = 0; }
+  moverActor(a);
+  if (!a.enSuelo) setAnim(a, a.vy < 0 ? 'saltar' : 'caer');
+  return Math.abs(d) <= 3 && a.enSuelo;
+}
+
+function iniciarLlegada() {
+  if (G.estado !== 'jugando') return;
+  G.estado = 'escena';
+  refrescarTactil();
+  const p = G.player, n = G.npc, i = G.nivelIdx, gu = GUION[i];
+  const lado = p.x < n.x ? -1 : 1;
+  G.ondas = []; G.estrellaT = 0; G.cafeT = 0; G.aviso = null;
+  p.h = PJ[p.tipo].h; p.barridaT = -1000; p.poderT = 0; p.heridoT = 0; p.planeando = false;
+  AudioSys.sfxVictoria();
+  emitir(n.x, n.y - 100, 'corazon', 10, { h: 18 });
+  Escena.iniciar([
+    pasoAnim({
+      dur: 5000,
+      paso(t) {
+        const listo = caminarHacia(p, n.x + lado * 80, PJ[p.tipo].caminar * 1.1);
+        n.dir = lado; setAnim(n, 'festejo');
+        if (Math.random() < 0.05) emitir(lerp(p.x, n.x, 0.5), n.y - 110, 'corazon', 1, { h: 14, subir: 1.5 });
+        actualizarCamara((p.x + n.x) / 2 - W / 2);
+        if (listo) { p.dir = -lado; setAnim(p, 'idle'); }
+        return listo && t > 700;
+      },
+      fin() { p.x = n.x + lado * 80; p.y = n.y; p.vx = p.vy = 0; p.enSuelo = true; p.dir = -lado; setAnim(p, 'idle'); actualizarCamara((p.x + n.x) / 2 - W / 2, true); },
+    }),
+    pasoAccion(() => { setAnim(p, 'idle'); setAnim(n, 'idle'); n.dir = lado; p.dir = -lado; }),
+    pasoDialogo(gu.reencuentro[G.personaje], 'cara'),
+    ...eventoCapitulo(i),
+  ]);
+}
+
+function eventoCapitulo(i) {
+  const p = G.player, n = G.npc, gu = GUION[i];
+  const el = p.tipo === 'he' ? p : n, ella = p.tipo === 'ella' ? p : n;
+  const notas = ['notita1', 'notita2', 'notita3', 'nota_rosa', 'nota_dorada', 'nota_azul'];
+  const cierre = (sig) => [
+    pasoDialogo(gu.despues, 'cara'),
+    pasoResumen(),
+    pasoAccion(sig),
+  ];
+  if (i === 0) {
+    // ---- Capítulo 1: serenata, beso al aire y paseo al atardecer ----
+    return [
+      pasoAnim({
+        dur: 3000,
+        inicio() { setAnim(el, 'tocar'); setAnim(ella, 'cantar'); },
+        paso(t) {
+          if (Math.random() < 0.08) emitir(el.x + el.dir * 26, el.y - 70, notas[Math.floor(Math.random() * 3)], 1, { h: 14, vx: el.dir, disp: 1, subir: 1, g: -0.01, dec: 0.012 });
+          if (t > 1900 && !ella.pose) { ella.pose = 'ella_beso'; setAnim(el, 'festejo'); el.pose = null; emitir(ella.x, ella.y - 80, 'corazon', 4, { h: 16, vx: ella.dir * 2, subir: 1 }); AudioSys.sfxCorazon(); }
+        },
+        fin() { ella.pose = null; },
+      }),
+      pasoAnim({
+        dur: 3200,
+        inicio() { p.pose = n.pose = null; this.base = Math.min(p.x, n.x); },
+        paso(t) {
+          const izqA = p.x < n.x ? p : n, derA = izqA === p ? n : p;
+          for (const a of [izqA, derA]) { a.dir = 1; setAnim(a, 'pasear'); a.x += 1.3; }
+          actualizarCamara((p.x + n.x) / 2 - W / 2);
+          if (t % 600 < PASO) emitir((p.x + n.x) / 2, p.y - 120, 'corazon', 1, { h: 14, subir: 1 });
+        },
+        dibujar(t) { if (t > 2200) { ctx.fillStyle = `rgba(20,8,35,${(t - 2200) / 1000})`; ctx.fillRect(0, 0, W, H); } },
+        fin() { setAnim(p, 'idle'); setAnim(n, 'idle'); },
+      }),
+      ...cierre(() => iniciarCapitulo(1)),
+    ];
+  }
+  if (i === 1) {
+    // ---- Capítulo 2: el concierto con "nuestra canción" ----
+    return [
+      pasoAnim({ // cada uno a su sitio en el escenario: uno junto al atril, el otro junto al piano
+        dur: 3000,
+        inicio() { const m = G.L.meta.x; this.izq = p.x < n.x ? p : n; this.der = this.izq === p ? n : p; this.xi = m - 110; this.xd = m + 30; },
+        paso() {
+          const a = caminarHacia(this.izq, this.xi, 2), b = caminarHacia(this.der, this.xd, 2);
+          if (a) { setAnim(this.izq, 'idle'); this.izq.dir = 1; }
+          if (b) { setAnim(this.der, 'idle'); this.der.dir = -1; }
+          actualizarCamara((p.x + n.x) / 2 - W / 2);
+          return a && b;
+        },
+        fin() { for (const [a, x, d] of [[this.izq, this.xi, 1], [this.der, this.xd, -1]]) { a.x = x; a.y = G.L.meta.y; a.dir = d; a.vx = a.vy = 0; a.enSuelo = true; if (a.anim === 'caminar') setAnim(a, 'idle'); } },
+      }),
+      pasoAnim({
+        dur: 12000,
+        inicio() {
+          AudioSys.atenuar(0);
+          this.dur = AudioSys.tocarCancion(G.colec) * 1000;
+          G.focos = true;
+          el.dir = el.x < ella.x ? 1 : -1; ella.dir = -el.dir;
+        },
+        paso(t) {
+          setAnim(el, 'tocar');
+          if (t < this.dur * 0.5) ella.pose = 'ella_piano'; else { ella.pose = null; setAnim(ella, 'cantar'); }
+          if (Math.random() < 0.12) {
+            const de = Math.random() < 0.5 ? el : ella;
+            emitir(de.x, de.y - 80, notas[3 + Math.floor(Math.random() * 3)], 1, { h: 16, disp: 2, subir: 1.5, g: -0.01, dec: 0.01 });
+          }
+          return t > this.dur + 500;
+        },
+        fin() { ella.pose = null; AudioSys.pararCancion(); AudioSys.atenuar(1); G.focos = false; },
+      }),
+      pasoAnim({
+        dur: 2200,
+        inicio() { AudioSys.sfxAplausos(); setAnim(el, 'festejo'); setAnim(ella, 'festejo'); AudioSys.atenuar(1); },
+        paso() { if (Math.random() < 0.15) emitir(G.camX + azar(100, W - 100), azar(80, 300), Math.random() < 0.5 ? 'corazon' : 'chispa', 1, { h: 16 }); },
+        fin() { setAnim(el, 'idle'); setAnim(ella, 'idle'); },
+      }),
+      ...cierre(() => iniciarCapitulo(2)),
+    ];
+  }
+  // ---- Capítulo 3: el regalo, la propuesta y el beso ----
+  const medio = () => (p.x + n.x) / 2;
+  return [
+    pasoAnim({
+      dur: 2600,
+      inicio() { G.props = [{ t: 'regalo', x: medio(), y: n.y - 30, k: 0 }]; AudioSys.sfxRecuerdo(); },
+      paso(t) {
+        const r = G.props[0];
+        r.k = Math.min(1, t / 600);
+        if (t > 1500 && r.t === 'regalo') {
+          r.t = 'casa'; r.k = 0; AudioSys.sfxLlave();
+          emitir(r.x, r.y - 30, 'chispa', 14, { h: 16, disp: 5 });
+          emitir(r.x, r.y - 30, 'corazon', 6, { h: 14, disp: 4 });
+        }
+        if (r.t === 'casa') r.k = Math.min(1, r.k + 0.04);
+      },
+      fin() { G.props = [{ t: 'casa', x: medio(), y: n.y - 30, k: 1 }]; },
+    }),
+    pasoAccion(() => { if (p.tipo === 'ella') { n.pose = 'he_rodilla'; n.dir = p.x < n.x ? -1 : 1; } else { setAnim(n, 'idle'); } }),
+    pasoDialogo(gu.propuesta[G.personaje], 'cara'),
+    pasoAnim({ // si juegas con Él, se lanza de rodillas con notas; si juegas con Ella, ella festeja
+      dur: 1500,
+      inicio() { if (p.tipo === 'he') { p.pose = 'he_rodilla'; } else { n.pose = 'he_rodilla'; p.pose = null; setAnim(p, 'festejo'); } AudioSys.sfxEstrella(); },
+      paso() {
+        if (p.tipo === 'he') p.x = lerp(p.x, n.x + (p.x < n.x ? -52 : 52), 0.06);
+        if (Math.random() < 0.15) emitir(el.x, el.y - 70, notas[Math.floor(Math.random() * 3)], 1, { h: 14, subir: 1.5, g: -0.01 });
+      },
+    }),
+    pasoAnim({
+      dur: 5200,
+      inicio() {
+        G.props = [{ t: 'beso', x: medio(), y: n.y, k: 0 }, { t: 'casa', x: medio() + 100, y: n.y - 70, k: 1 }];
+        p.oculto = n.oculto = true; p.pose = n.pose = null;
+        AudioSys.musicaTema('final'); AudioSys.sfxVictoria();
+      },
+      paso(t) {
+        G.props[0].k = Math.min(1, t / 500);
+        actualizarCamara(medio() - W / 2);
+        if (t % 650 < PASO) { // fuegos artificiales
+          const x = G.camX + azar(120, W - 120), y = azar(60, 200);
+          ['chispa', 'corazon', 'estrella', 'chispa2'].forEach(s => emitir(x, y, s, 5, { h: 14, disp: 7, vy: 0, subir: 3, g: 0.05, dec: 0.016 }));
+          AudioSys.sfxFuego();
+        }
+        if (Math.random() < 0.08) emitir(medio() + azar(-40, 40), n.y - 110, 'corazon', 1, { h: 14, subir: 1.5 });
+      },
+    }),
+    pasoDialogo(gu.despues, 'cara'),
+    pasoAccion(() => victoriaFinal()),
+  ];
+}
+
+// Focos del escenario durante el concierto
+function dibujarFocos(t) {
+  const n = G.npc, cx = (G.player.x + n.x) / 2 - G.camX;
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,0,20,.45)'; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [dx, col] of [[-70, '255,150,210'], [70, '150,200,255']]) {
+    const sway = Math.sin(t / 700 + dx) * 20;
+    const g = ctx.createLinearGradient(0, 0, 0, 420);
+    g.addColorStop(0, `rgba(${col},.05)`); g.addColorStop(1, `rgba(${col},.32)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(cx + dx * 2, 0); ctx.lineTo(cx + dx * 2 + 30, 0); ctx.lineTo(cx + dx + sway + 60, 405); ctx.lineTo(cx + dx + sway - 60, 405); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function dibujarProps(camX) {
+  for (const pr of (G.props || [])) {
+    const x = pr.x - camX;
+    if (pr.t === 'regalo') {
+      const y = pr.y - pr.k * 50 + Math.sin(G.tiempo / 200) * 3;
+      const g = ctx.createRadialGradient(x, y - 20, 4, x, y - 20, 60); g.addColorStop(0, 'rgba(255,220,150,.6)'); g.addColorStop(1, 'rgba(255,220,150,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 20, 60, 0, 7); ctx.fill();
+      spr('regalo', x, y, { h: 48 * pr.k, centro: true, rot: Math.sin(G.tiempo / 90) * 0.06 });
+    } else if (pr.t === 'casa') {
+      const y = pr.y - 50 + Math.sin(G.tiempo / 300) * 4;
+      const g = ctx.createRadialGradient(x, y - 30, 4, x, y - 30, 80); g.addColorStop(0, 'rgba(255,230,150,.7)'); g.addColorStop(1, 'rgba(255,230,150,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 30, 80, 0, 7); ctx.fill();
+      spr('casa', x, y, { h: 58 * pr.k, centro: true });
+      spr('llave', x + 34, y - 46, { h: 24 * pr.k, medio: true, rot: Math.sin(G.tiempo / 250) * 0.3 });
+    } else if (pr.t === 'beso') {
+      const k = 1 + Math.sin(G.tiempo / 300) * 0.02;
+      ctx.save(); ctx.shadowColor = 'rgba(255,150,200,.9)'; ctx.shadowBlur = 24;
+      spr('beso', x, pr.y, { h: 112 * k, centro: true, alpha: pr.k });
+      ctx.restore();
+      spr('corazon', x, pr.y - 140 + Math.sin(G.tiempo / 250) * 6, { h: 40 * (1 + Math.sin(G.tiempo / 180) * 0.1), medio: true, alpha: pr.k });
+    }
+  }
+}
+
+// ---------- Resumen del capítulo ----------
+function pasoResumen() {
+  return {
+    t: 0,
+    inicio() {
+      this.t = 0;
+      this.bonus = 500 + G.vida * 100;
+      G.puntos += this.bonus;
+      this.datos = {
+        monedas: G.st.monedas, armon: G.st.armonizadas, colec: G.colec.filter(Boolean).length,
+        recuerdo: G.recuerdo, puntos: G.puntos - G.st.puntosIni, vida: G.vida,
+      };
+      this.he = crearActor('he', 0, 0); this.ella = crearActor('ella', 0, 0);
+      setAnim(this.he, 'pasear'); setAnim(this.ella, 'pasear');
+      this.he.y = this.ella.y = 486;
+      AudioSys.sfxVictoria();
+    },
+    actualizar() { this.t += PASO; this.he.animT += PASO; this.ella.animT += PASO; return this.t > 700 && tomar('avanzar'); },
+    dibujar() {
+      const d = this.datos, gu = GUION[G.nivelIdx], a = clamp(this.t / 400, 0, 1);
+      ctx.save(); ctx.globalAlpha = a;
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2a1650'); g.addColorStop(1, '#6a2a5e');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffd36e'; ctx.font = `bold 18px ${FUENTE}`; ctx.fillText(`${gu.titulo} completado`, W / 2, 56);
+      ctx.fillStyle = '#fff'; ctx.font = `bold 36px ${FUENTE}`; ctx.fillText(gu.subtitulo, W / 2, 98);
+      ctx.fillStyle = '#ffd9ec'; ctx.font = `italic 17px ${FUENTE}`; ctx.fillText('«' + gu.lema + '»', W / 2, 126);
+      spr('fila_corazones', W / 2, 146, { h: 14, medio: true, alpha: 0.9 });
+      const filas = [
+        ['corazon', `Corazones al llegar: ${(d.vida / 2).toString().replace('.', ',')} / 3`],
+        ['moneda_b', `Monedas: ${d.monedas}`],
+        ['notitas', `Notas Desafinadas armonizadas: ${d.armon}`],
+        [COLEC_SPR[G.nivelIdx](0), `${gu.colec.nombre[0].toUpperCase() + gu.colec.nombre.slice(1)}: ${d.colec} / 5`],
+      ];
+      if (gu.recuerdo) filas.push([gu.recuerdo.icono, d.recuerdo ? 'Recuerdo encontrado ✓' : 'Recuerdo escondido sin encontrar…']);
+      filas.push(['estrella_b', `Bono de reencuentro: +${this.bonus}   ·   Puntos del capítulo: ${d.puntos}`]);
+      ctx.font = `18px ${FUENTE}`; ctx.textAlign = 'left';
+      filas.forEach(([ic, txt], i) => {
+        const y = 180 + i * 37, ap = clamp((this.t - 200 - i * 140) / 300, 0, 1);
+        ctx.globalAlpha = a * ap;
+        spr(ic, 300, y - 6, { h: 26, medio: true });
+        ctx.fillStyle = '#fff'; ctx.fillText(txt, 326, y);
+      });
+      ctx.globalAlpha = a;
+      // la pareja camina junta (cada quien con su forma de andar)
+      ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(0, 486, W, 2);
+      for (let i = 0; i < 24; i++) { const x = ((i * 60 - this.t * 0.09) % W + W) % W; ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x, 494, 24, 3); }
+      dibujarActor(this.he, -W / 2 + 40, { sombra: true });
+      dibujarActor(this.ella, -W / 2 - 40, { sombra: true });
+      spr('perro', W / 2 + 120, 486 - Math.abs(Math.sin(this.t / 90)) * 4, { h: 40, centro: true, flip: true });
+      if (this.t > 700 && Math.floor(this.t / 400) % 2 === 0) {
+        ctx.fillStyle = '#ffd36e'; ctx.font = `bold 18px ${FUENTE}`; ctx.textAlign = 'center';
+        ctx.fillText(G.nivelIdx < 2 ? '▶ Continuar (Espacio / toque)' : '▶ Continuar', W / 2, 526);
+      }
+      ctx.restore();
+    },
+    fin() {},
+  };
+}
+
+/* =====================================================================
+   PANTALLAS HTML
+===================================================================== */
+const $ = id => document.getElementById(id);
+const pantallas = ['screenTitle', 'screenGameOver', 'screenVictory', 'screenPausa'];
+function ocultarPantallas() { pantallas.forEach(s => $(s).classList.add('hidden')); }
+function mostrar(id) { ocultarPantallas(); $(id).classList.remove('hidden'); }
+function refrescarTactil() {
+  const tactil = modoTactil();
+  $('touchControls').classList.toggle('visible', tactil && G.estado === 'jugando');
+  $('btnPausa').classList.toggle('hidden', G.estado !== 'jugando');
+  $('btnSaltar').classList.toggle('hidden', !(tactil && G.estado === 'escena'));
+}
+window.addEventListener('resize', refrescarTactil);
+
+function irAlMenu() {
+  G.estado = 'menu'; G.L = null; PART = [];
+  AudioSys.pararCancion(); AudioSys.atenuar(1); // por si se sale desde la pausa o a mitad del concierto
+  mostrar('screenTitle');
+  AudioSys.musicaTema('menu');
+  let cap = 0;
+  try { cap = +(localStorage.getItem('juntos_capitulo') || 0); } catch (e) { cap = 0; }
+  $('btnContinuar').classList.toggle('hidden', !(cap > 0));
+  $('btnContinuarTxt').textContent = `Continuar: ${GUION[cap] ? GUION[cap].titulo : ''}`;
+  $('btnContinuar').dataset.cap = cap;
+  refrescarTactil();
+}
+function pausar() {
+  if (G.estado !== 'jugando') return;
+  G.estado = 'pausa'; refrescarTactil();
+  mostrar('screenPausa');
+  AudioSys.atenuar(0.3);
+}
+function reanudar() {
+  ocultarPantallas(); G.estado = 'jugando'; refrescarTactil(); AudioSys.atenuar(1); limpiarPulsos();
+}
+function mostrarGameOver() {
+  const otro = otroDe(G.personaje);
+  $('goImg').src = spriteURL(G.personaje === 'he' ? 'he_mareado' : 'ella_mareada', 220);
+  $('goMsg').textContent = FRASES_GAMEOVER[Math.floor(Math.random() * FRASES_GAMEOVER.length)].replace('{otro}', NOMBRES[otro]);
+  mostrar('screenGameOver');
+  refrescarTactil();
+}
+function reintentar() {
+  ocultarPantallas();
+  G.vida = 6; G.puntos = Math.max(0, G.puntos - 100);
+  reaparecer(G.control);
+  setAnim(G.player, 'idle');
+  G.invulnT = 1500; G.estado = 'jugando';
+  AudioSys.atenuar(1); limpiarPulsos(); refrescarTactil();
+}
+function victoriaFinal() {
+  G.estado = 'victoria';
+  $('vicMsg').textContent = `Del parque a la cafetería y hasta el mirador: tres reencuentros, una canción y un hogar para ${NOMBRES.he}, ${NOMBRES.ella} y ${PERRO}.`;
+  $('vicPuntos').textContent = `Puntuación final: ${G.puntos} ★`;
+  mostrar('screenVictory');
+  refrescarTactil();
+  try { localStorage.setItem('juntos_capitulo', 0); } catch (e) { /* sin almacenamiento */ }
+}
+
+function prepararHTML() {
+  $('imgHeCara').src = spriteURL('he_grande', 260);
+  $('imgEllaCara').src = spriteURL('ella_grande', 260);
+  $('icoHe').src = spriteURL('saxo_mini', 60);
+  $('icoElla').src = spriteURL('piano', 60);
+  for (const t of ['he', 'ella']) {
+    const P = PERFILES[t], id = t === 'he' ? 'He' : 'Ella';
+    $('nm' + id).textContent = NOMBRES[t];
+    $('pw' + id).textContent = P.poder;
+    $('dt' + id).textContent = P.detalle;
+    $('st' + id).textContent = P.estilo;
+  }
+  $('vicBeso').src = spriteURL('beso', 220);
+  $('vicCasa').src = spriteURL('casa', 90);
+  $('vicPerro').src = spriteURL('perro', 90);
+  $('btnPlayIco').src = spriteURL('boton_play', 40);
+  for (const id of ['btnReanudar', 'btnContinuar']) $(id).insertAdjacentHTML('afterbegin', `<img src="${spriteURL('boton_play2', 40)}" alt="">`);
+  const fondo = (id, n) => { const u = spriteURL(n, 120); if (u) $(id).style.backgroundImage = `url(${u})`; };
+  fondo('tPad', 'dpad');
+  fondo('tJump', 'boton_a'); fondo('tPower', 'boton_b'); fondo('btnPausa', 'boton_pausa');
+  const ayuda = [[['flecha_izq', 'flecha_der'], 'Moverse (camina… y corre)'], [['flecha_aba'], 'Agacharse · barrida de ' + NOMBRES.he], [['flecha_arr', 'boton_a2'], 'Saltar (Espacio)'], [['boton_b2'], 'Poder musical (E)'], [['boton_pausa'], 'Pausa (P / Esc)']];
+  $('ayuda').innerHTML = ayuda.map(([ns, txt]) => `<span>${ns.map(n => `<img src="${spriteURL(n, 44)}" alt="">`).join('')}${txt}</span>`).join('');
+}
+
+// Vista previa animada de cómo camina, corre y toca cada personaje (pantalla de inicio)
+const PREVIA = { he: crearActor('he', 0, 0), ella: crearActor('ella', 0, 0) };
+function dibujarPrevias() {
+  for (const t of ['he', 'ella']) {
+    const c = $(t === 'he' ? 'prevHe' : 'prevElla'); if (!c) continue;
+    const g = c.getContext('2d'), a = PREVIA[t];
+    g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 150, 150);
+    const fases = [['caminar', 2800, 'caminando'], ['correr', 1700, 'corriendo'], ['salto', 1300, t === 'he' ? 'salto firme' : 'salto alto y planeo'], ['poder', 1500, t === 'he' ? '🎷 saxofón' : '🎹 piano y voz'], ['idle', 1400, 'en reposo']];
+    const total = fases.reduce((s, f) => s + f[1], 0);
+    let tt = (G.tiempo + (t === 'ella' ? 0 : 0)) % total, fase = fases[0];
+    for (const f of fases) { if (tt < f[1]) { fase = f; break; } tt -= f[1]; }
+    let dy = 0;
+    a.dir = 1; a.enSuelo = true; a.vy = 0; a.squashT = 0; a.pose = null;
+    if (fase[0] === 'salto') {
+      const k = tt / fase[1];
+      if (t === 'he') { dy = Math.sin(k * Math.PI) * 42; a.anim = k < 0.5 ? 'saltar' : 'caer'; }
+      else { dy = k < 0.4 ? Math.sin(k / 0.4 * Math.PI / 2) * 52 : 52 * (1 - (k - 0.4) / 0.6); a.anim = k < 0.4 ? 'saltar' : 'planear'; }
+      a.enSuelo = false;
+    } else a.anim = fase[0];
+    a.animT = tt;
+    // suelo en movimiento
+    g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(0, 128, 150, 2);
+    const vel = fase[0] === 'caminar' ? 0.04 : fase[0] === 'correr' ? 0.1 : 0;
+    for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(((i * 34 - G.tiempo * vel) % 170 + 170) % 170 - 10, 133, 14, 2); }
+    const A = ANIM[t][a.anim] || {};
+    let y = 128 - dy, rot = 0;
+    if (A.rebote && A.ms) y -= Math.abs(Math.sin(a.animT / (A.ms * 2) * Math.PI)) * A.rebote;
+    if (A.vaiven) rot = Math.sin(a.animT / ((A.msVaiven || A.ms) * 2) * Math.PI) * A.vaiven;
+    if (A.inclina) rot += A.inclina;
+    if (fase[0] === 'poder' && t === 'he') { g.strokeStyle = 'rgba(255,205,90,.8)'; g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(100 + i * 12 + (tt / 30) % 20, 80, 10 + i * 8, -0.7, 0.7); g.stroke(); } }
+    if (fase[0] === 'poder' && t === 'ella') for (let i = 0; i < 3; i++) { g.fillStyle = `hsla(${280 + i * 22},90%,85%,.95)`; g.fillRect(96 + i * 16, 112 - i * 18, 26, 7); }
+    dibujarSprite(g, spriteActor(a), 58, y, { rot, h: (FR[spriteActor(a)] || {}).gh * 1.05 });
+    $(t === 'he' ? 'lblHe' : 'lblElla').textContent = fase[2];
+  }
+}
+
+function dibujarFondoMenu() {
+  const t = G.tiempo;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#2a1650'); g.addColorStop(0.6, '#5b2a6e'); g.addColorStop(1, '#a04a70');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (const e of ESTRELLAS_FONDO) { ctx.fillStyle = `rgba(255,255,230,${0.2 + 0.6 * Math.abs(Math.sin(t / 800 + e.f))})`; ctx.fillRect(e.x, e.y, 2, 2); }
+  for (let i = 0; i < 9; i++) {
+    const yy = H - ((t / 28 + i * 130) % (H + 80));
+    const xx = (i * 220 + Math.sin(t / 900 + i) * 40) % W;
+    spr(['corazon', 'nota_rosa', 'nota_dorada'][i % 3], xx, yy, { h: 22 + (i % 3) * 10, medio: true, alpha: 0.18 });
+  }
+  const px = ((t * 0.12) % (W + 200)) - 100;
+  spr('perro', px, H - 8 - Math.abs(Math.sin(t / 90)) * 4, { h: 40, centro: true, flip: true, alpha: 0.6 });
+}
+
+/* =====================================================================
+   BUCLE PRINCIPAL
+===================================================================== */
+let vineta = null;
+function actualizar() {
+  G.tiempo += PASO;
+  if (G.shakeT > 0) G.shakeT -= PASO;
+  switch (G.estado) {
+    case 'jugando': {
+      if (tomar('pausa')) { pausar(); break; }
+      actualizarJugador();
+      actualizarPoderes();
+      actualizarObjetos();
+      actualizarNPC();
+      actualizarPerro();
+      actualizarParticulas();
+      actualizarCamara();
+      const m = G.L.meta, p = G.player;
+      if (G.estado === 'jugando' && p.enSuelo && Math.abs(p.x - m.x) < 170 && Math.abs(p.y - m.y) < 140) iniciarLlegada();
+      break;
+    }
+    case 'escena':
+      if (tomar('saltarEscena')) Escena.saltar();
+      Escena.actualizar();
+      if (G.L && G.player) {
+        G.player.animT += PASO; G.npc.animT += PASO;
+        actualizarPerro(); actualizarParticulas();
+        for (const k of G.teclas) k.vida -= PASO;
+        G.teclas = G.teclas.filter(k => k.vida > 0);
+      }
+      break;
+    case 'gameover': case 'victoria':
+      if (G.L) actualizarParticulas();
+      break;
+    case 'pausa':
+      if (tomar('pausa')) reanudar();
+      break;
+  }
+  if (G.aviso && G.estado === 'jugando') { G.aviso.t -= PASO; if (G.aviso.t <= 0) G.aviso = null; }
+  if (G.caraT > 0 && G.estado === 'jugando') G.caraT -= PASO;
+  if (G.tituloT > 0 && G.estado === 'jugando') G.tituloT -= PASO;
+  limpiarPulsos();
+}
+
+function dibujar() {
+  ctx.setTransform(ESC, 0, 0, ESC, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  if (!G.L) {
+    dibujarFondoMenu();
+    if (G.estado === 'escena') Escena.dibujar();
+    if (G.estado === 'menu') dibujarPrevias();
+    return;
+  }
+  const camX = Math.round(G.camX * 2) / 2;
+  ctx.save();
+  if (G.shakeT > 0) ctx.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
+  dibujarFondo();
+  dibujarDecor(camX);
+  for (const pl of G.L.plataformas) dibujarPlataforma(pl, camX);
+  dibujarObjetosNivel(camX);
+  const id = G.L.def.id;
+  if (id === 'mirador') { ctx.fillStyle = 'rgba(15,15,60,.22)'; ctx.fillRect(-10, -10, W + 20, H + 20); }
+  else if (id === 'parque') { ctx.fillStyle = `rgba(60,10,70,${progresoAtardecer() * 0.18})`; ctx.fillRect(-10, -10, W + 20, H + 20); }
+  dibujarItems(camX);
+  dibujarPoderes(camX);
+  dibujarEnemigos(camX);
+  if (G.focos) dibujarFocos(G.tiempo); // el escenario se oscurece y los focos quedan detrás de la pareja
+  const n = G.npc, p = G.player;
+  if (!n.oculto) dibujarActor(n, camX);
+  if (G.estado === 'jugando' && !n.oculto) { // globito de quien espera
+    const d = Math.abs(p.x - n.x), cerca = d < 600;
+    if (cerca || Math.floor(G.tiempo / 2200) % 2 === 0) spr(cerca ? 'globo_corazon' : 'globo_naranja', n.x - camX + 26, n.y - 108 + Math.sin(G.tiempo / 300) * 4, { h: cerca ? 34 + Math.sin(G.tiempo / 150) * 2 : 28, centro: true });
+  }
+  dibujarPerro(camX);
+  if (!p.oculto) dibujarActor(p, camX);
+  dibujarProps(camX);
+  dibujarParticulas(camX);
+  ctx.restore();
+  if (!vineta) { vineta = ctx.createRadialGradient(W / 2, H / 2, H * 0.55, W / 2, H / 2, H); vineta.addColorStop(0, 'rgba(0,0,0,0)'); vineta.addColorStop(1, 'rgba(30,5,30,.35)'); }
+  ctx.fillStyle = vineta; ctx.fillRect(0, 0, W, H);
+  if (G.estado === 'jugando' || G.estado === 'gameover' || G.estado === 'pausa') dibujarHUD();
+  if (G.estado === 'escena') Escena.dibujar();
+}
+
+let ultimoT = 0, acum = 0;
+function bucle(t) {
+  requestAnimationFrame(bucle);
+  if (!ATLAS) return;
+  let dt = t - ultimoT; ultimoT = t;
+  if (dt > 100) dt = 100;
+  acum += dt;
+  let n = 0;
+  while (acum >= PASO && n++ < 6) { actualizar(); acum -= PASO; }
+  dibujar();
+}
+
+/* =====================================================================
+   ARRANQUE
+===================================================================== */
+$('cardHe').addEventListener('click', () => { G.personaje = 'he'; $('cardHe').classList.add('sel'); $('cardElla').classList.remove('sel'); });
+$('cardElla').addEventListener('click', () => { G.personaje = 'ella'; $('cardElla').classList.add('sel'); $('cardHe').classList.remove('sel'); });
+$('btnPlay').addEventListener('click', () => { AudioSys.init(); const c = Math.trunc(+(new URLSearchParams(location.search).get('capitulo') || 1)) - 1; empezarJuego(Number.isFinite(c) ? clamp(c, 0, GUION.length - 1) : 0); });
+$('btnContinuar').addEventListener('click', () => { AudioSys.init(); empezarJuego(clamp(+$('btnContinuar').dataset.cap || 0, 0, GUION.length - 1)); });
+$('btnRetry').addEventListener('click', reintentar);
+$('btnMenu').addEventListener('click', irAlMenu);
+$('btnAgain').addEventListener('click', irAlMenu);
+$('btnReanudar').addEventListener('click', reanudar);
+$('btnReiniciar').addEventListener('click', () => { ocultarPantallas(); AudioSys.atenuar(1); G.puntos = G.st.puntosIni; iniciarCapitulo(G.nivelIdx); });
+$('btnSaltar').addEventListener('click', e => { e.stopPropagation(); if (G.estado === 'escena') Escena.saltar(); });
+$('btnSalir').addEventListener('click', irAlMenu);
+$('btnPausa').addEventListener('click', e => { e.stopPropagation(); pausar(); });
+$('btnAudio').addEventListener('click', () => { AudioSys.init(); $('btnAudio').textContent = AudioSys.alternarSilencio() ? '🔇' : '🔊'; });
+document.addEventListener('pointerdown', () => AudioSys.init(), { once: true });
+
+cargarAtlas().then(() => {
+  prepararHTML();
+  const q = new URLSearchParams(location.search);
+  if (q.get('pj') === 'ella') $('cardElla').click();
+  irAlMenu();
+  requestAnimationFrame(bucle);
+}).catch(e => {
+  $('subtitulo').textContent = '⚠ No se pudieron cargar los sprites — ejecuta "node cortar_sprites.js" en la carpeta del juego.';
+  console.error(e);
+});
