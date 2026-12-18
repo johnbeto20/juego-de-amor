@@ -239,7 +239,8 @@ function pasoNarracion(slides) {
       const n = sl.imgs.length;
       sl.imgs.forEach((im, k) => {
         const grande = im.endsWith('grande');
-        const h = grande ? 290 : im.startsWith('nota') ? 90 : im === 'corazon' ? 120 : 170;
+        // los personajes van a 170 px (≈1,75× su alto de juego); el perrito, a la misma escala
+        const h = grande ? 290 : im.startsWith('nota') ? 90 : im === 'corazon' ? 120 : im === 'perro' ? ALTO_PERRO * 1.75 : 170;
         const x = W / 2 + (k - (n - 1) / 2) * (n > 2 ? 230 : 260);
         let y = 340, rot = 0;
         if (sl.oscuro) { y -= 40 + Math.sin(tt / 200 + k) * 6; rot = Math.sin(tt / 150 + k) * 0.2; }
@@ -558,7 +559,7 @@ function pasoResumen() {
       for (let i = 0; i < 24; i++) { const x = ((i * 60 - this.t * 0.09) % W + W) % W; ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x, 494, 24, 3); }
       dibujarActor(this.he, -W / 2 + 40, { sombra: true });
       dibujarActor(this.ella, -W / 2 - 40, { sombra: true });
-      spr('perro', W / 2 + 120, 486 - Math.abs(Math.sin(this.t / 90)) * 4, { h: 40, centro: true, flip: true });
+      spr('perro', W / 2 + 110, 486 - Math.abs(Math.sin(this.t / 90)) * 3, { h: ALTO_PERRO, centro: true, flip: true });
       if (this.t > 700 && Math.floor(this.t / 400) % 2 === 0) {
         ctx.fillStyle = '#ffd36e'; ctx.font = `bold 18px ${FUENTE}`; ctx.textAlign = 'center';
         ctx.fillText(G.nivelIdx < 2 ? '▶ Continuar (Espacio / toque)' : '▶ Continuar', W / 2, 526);
@@ -582,7 +583,25 @@ function refrescarTactil() {
   $('btnPausa').classList.toggle('hidden', G.estado !== 'jugando');
   $('btnSaltar').classList.toggle('hidden', !(tactil && G.estado === 'escena'));
 }
-window.addEventListener('resize', refrescarTactil);
+const pidiendoGirar = () => document.body.classList.contains('girar');
+// motor.js la llama cada vez que cambia el tamaño u orientación de la pantalla
+function pantallaCambiada() {
+  if (pidiendoGirar()) { // teléfono en vertical: la partida queda en pausa hasta volver a horizontal
+    for (const k in teclas) teclas[k] = false;
+    if (G.estado === 'jugando') pausar();
+  }
+  refrescarTactil();
+}
+
+// En Android, al empezar a jugar: pantalla completa y orientación horizontal fija.
+// (Safari de iPhone no lo permite; ahí se usa el aviso de girar y el modo "Agregar a inicio")
+function pantallaCompletaMovil() {
+  const el = document.documentElement;
+  if (!esTelefono() || document.fullscreenElement || !el.requestFullscreen) return;
+  el.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null)
+    .catch(() => { /* el navegador no lo permite: se sigue jugando normal */ });
+}
 
 function irAlMenu() {
   G.estado = 'menu'; G.L = null; PART = [];
@@ -644,6 +663,7 @@ function prepararHTML() {
   $('vicBeso').src = spriteURL('beso', 220);
   $('vicCasa').src = spriteURL('casa', 90);
   $('vicPerro').src = spriteURL('perro', 90);
+  $('girarImg').src = spriteURL('perro', 90);
   $('btnPlayIco').src = spriteURL('boton_play', 40);
   for (const id of ['btnReanudar', 'btnContinuar']) $(id).insertAdjacentHTML('afterbegin', `<img src="${spriteURL('boton_play2', 40)}" alt="">`);
   const fondo = (id, n) => { const u = spriteURL(n, 120); if (u) $(id).style.backgroundImage = `url(${u})`; };
@@ -701,7 +721,7 @@ function dibujarFondoMenu() {
     spr(['corazon', 'nota_rosa', 'nota_dorada'][i % 3], xx, yy, { h: 22 + (i % 3) * 10, medio: true, alpha: 0.18 });
   }
   const px = ((t * 0.12) % (W + 200)) - 100;
-  spr('perro', px, H - 8 - Math.abs(Math.sin(t / 90)) * 4, { h: 40, centro: true, flip: true, alpha: 0.6 });
+  spr('perro', px, H - 8 - Math.abs(Math.sin(t / 90)) * 3, { h: ALTO_PERRO, centro: true, flip: true, alpha: 0.6 });
 }
 
 /* =====================================================================
@@ -793,6 +813,7 @@ function bucle(t) {
   requestAnimationFrame(bucle);
   if (!ATLAS) return;
   let dt = t - ultimoT; ultimoT = t;
+  if (pidiendoGirar()) return; // teléfono en vertical: todo espera tras el aviso de girar
   if (dt > 100) dt = 100;
   acum += dt;
   let n = 0;
@@ -805,8 +826,8 @@ function bucle(t) {
 ===================================================================== */
 $('cardHe').addEventListener('click', () => { G.personaje = 'he'; $('cardHe').classList.add('sel'); $('cardElla').classList.remove('sel'); });
 $('cardElla').addEventListener('click', () => { G.personaje = 'ella'; $('cardElla').classList.add('sel'); $('cardHe').classList.remove('sel'); });
-$('btnPlay').addEventListener('click', () => { AudioSys.init(); const c = Math.trunc(+(new URLSearchParams(location.search).get('capitulo') || 1)) - 1; empezarJuego(Number.isFinite(c) ? clamp(c, 0, GUION.length - 1) : 0); });
-$('btnContinuar').addEventListener('click', () => { AudioSys.init(); empezarJuego(clamp(+$('btnContinuar').dataset.cap || 0, 0, GUION.length - 1)); });
+$('btnPlay').addEventListener('click', () => { AudioSys.init(); pantallaCompletaMovil(); const c = Math.trunc(+(new URLSearchParams(location.search).get('capitulo') || 1)) - 1; empezarJuego(Number.isFinite(c) ? clamp(c, 0, GUION.length - 1) : 0); });
+$('btnContinuar').addEventListener('click', () => { AudioSys.init(); pantallaCompletaMovil(); empezarJuego(clamp(+$('btnContinuar').dataset.cap || 0, 0, GUION.length - 1)); });
 $('btnRetry').addEventListener('click', reintentar);
 $('btnMenu').addEventListener('click', irAlMenu);
 $('btnAgain').addEventListener('click', irAlMenu);

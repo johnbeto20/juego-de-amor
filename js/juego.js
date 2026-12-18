@@ -74,6 +74,8 @@ const COLEC_SPR = [
   () => 'estrella',
 ];
 const RECUERDO_SPR = ['camara', 'vinilo', null];
+// Alto del perrito en el juego y en las escenas: ~1/3 del alto de John y Yerly (~100 px)
+const ALTO_PERRO = 32;
 
 // ---------- Estado global ----------
 const G = {
@@ -540,7 +542,7 @@ function actualizarObjetos() {
       G.control = { x: b.x, y: b.y }; G.seguro = { x: b.x, y: b.y };
       AudioSys.sfxBandera(); setTimeout(() => AudioSys.sfxLadrido(), 250);
       emitir(b.x + 20, b.y - 70, 'chispa', 6, { h: 14 });
-      textoFlotante(G.perro.x, G.perro.y - 50, '¡Guau!', '#fff');
+      textoFlotante(G.perro.x, G.perro.y - ALTO_PERRO - 8, '¡Guau!', '#fff');
       mostrarAviso('🚩 ¡Punto de control! Si te caes, vuelves aquí.', 2200);
     }
   }
@@ -1067,9 +1069,9 @@ function dibujarPerro(camX) {
   const d = G.perro, x = d.x - camX;
   if (x < -60 || x > W + 60) return;
   const corre = d.mov > 0.4;
-  const bob = corre ? Math.abs(Math.sin(d.t / 90)) * 4 : 0;
-  ctx.fillStyle = 'rgba(20,0,30,.22)'; ctx.beginPath(); ctx.ellipse(x, d.y, 16, 4, 0, 0, 7); ctx.fill();
-  spr('perro', x, d.y - bob, { flip: d.dir > 0, centro: true, rot: corre ? Math.sin(d.t / 90) * 0.06 : 0, sy: corre ? 1 : 0.94 });
+  const bob = corre ? Math.abs(Math.sin(d.t / 90)) * 3 : 0;
+  ctx.fillStyle = 'rgba(20,0,30,.22)'; ctx.beginPath(); ctx.ellipse(x, d.y, 12, 3, 0, 0, 7); ctx.fill();
+  spr('perro', x, d.y - bob, { h: ALTO_PERRO, flip: d.dir > 0, centro: true, rot: corre ? Math.sin(d.t / 90) * 0.06 : 0, sy: corre ? 1 : 0.94 });
 }
 
 function dibujarItems(camX) {

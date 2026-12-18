@@ -9,14 +9,70 @@ const ctx = cv.getContext('2d');
 const W = 960, H = 540, ESC = 2;
 cv.width = W * ESC; cv.height = H * ESC;
 
+// ---------- Pantalla: tamaño del canvas, teléfonos y aviso de girar ----------
+const esTactil = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+// Teléfono = táctil y con el lado corto de pantalla pequeño (tabletas y portátiles táctiles no cuentan)
+const esTelefono = () => esTactil && Math.min(window.innerWidth, window.innerHeight) < 600;
+
+// Márgenes seguros (muesca / isla dinámica / barra de inicio) leídos de env() con un elemento sonda
+const sondaSegura = document.createElement('div');
+sondaSegura.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;' +
+  'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+document.body.appendChild(sondaSegura);
+function margenesSeguros() {
+  const s = getComputedStyle(sondaSegura);
+  return { t: parseFloat(s.paddingTop) || 0, r: parseFloat(s.paddingRight) || 0, b: parseFloat(s.paddingBottom) || 0, l: parseFloat(s.paddingLeft) || 0 };
+}
+
 function ajustarCanvas() {
-  const vertical = window.innerHeight > window.innerWidth;
-  const maxH = vertical ? window.innerHeight * 0.52 : window.innerHeight * 0.98;
-  const k = Math.min(window.innerWidth / W, maxH / H) * 0.98;
+  const ancho = window.innerWidth, alto = window.innerHeight;
+  const vertical = alto > ancho, telefono = esTelefono();
+  // teléfono en vertical: se pide girarlo; en horizontal: diseño compacto que aprovecha toda la altura
+  document.body.classList.toggle('girar', telefono && vertical);
+  document.body.classList.toggle('movil', telefono && !vertical);
+  const m = margenesSeguros();
+  let k;
+  if (telefono && !vertical) k = Math.min((ancho - 2 * Math.max(m.l, m.r)) / W, alto / H);
+  else {
+    const maxH = vertical ? alto * 0.52 : alto * 0.98;
+    k = Math.min(ancho / W, maxH / H) * 0.98;
+  }
   cv.style.width = (W * k) + 'px';
   cv.style.height = (H * k) + 'px';
+  colocarBotonesFijos(k, m, telefono && !vertical);
 }
-window.addEventListener('resize', ajustarCanvas);
+
+/* Botones de audio / pausa / saltar escena. En un teléfono horizontal van en columna en la franja
+   libre a la derecha del canvas, para no tapar el HUD; si no hay franja, en la esquina y más pequeños. */
+function colocarBotonesFijos(k, m, movil) {
+  const botones = ['btnAudio', 'btnPausa', 'btnSaltar'].map(id => document.getElementById(id));
+  if (!movil) { for (const b of botones) b.removeAttribute('style'); return; }
+  const ancho = window.innerWidth, s = 38, sep = 8;
+  const franja = (ancho - W * k) / 2;
+  const arriba = Math.max(6, (window.innerHeight - H * k) / 2 + 6);
+  let pos;
+  if (franja >= s + 10) {
+    // centrado en la franja, pero lejos de la esquina redondeada de la pantalla
+    const x = Math.min(ancho - franja / 2 - s / 2, ancho - Math.max(10, m.r - 22) - s);
+    pos = [[x, arriba], [x, arriba + s + sep]];
+  } else {
+    const x = ancho - Math.max(10, m.r) - s;
+    pos = [[x, arriba], [x - s - sep, arriba]];
+  }
+  botones.forEach((b, i) => {
+    const [x, y] = pos[Math.min(i, 1)];
+    b.style.cssText = `left:${Math.round(x)}px;top:${Math.round(y)}px;right:auto;width:${s}px;height:${s}px;font-size:18px`;
+  });
+}
+
+// Al girar, iOS informa el tamaño nuevo con retraso: se vuelve a medir un instante después
+function ajustarPantalla() {
+  ajustarCanvas();
+  if (typeof pantallaCambiada === 'function') pantallaCambiada();
+}
+window.addEventListener('resize', ajustarPantalla);
+window.addEventListener('orientationchange', () => { ajustarPantalla(); setTimeout(ajustarPantalla, 350); });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', ajustarPantalla);
 ajustarCanvas();
 
 // ---------- Utilidades ----------
@@ -324,8 +380,7 @@ const tecla = a => ACCIONES[a].some(k => teclas[k]);
 const tomar = a => { if (pulsos[a]) { pulsos[a] = false; return true; } return false; };
 const limpiarPulsos = () => { for (const k in pulsos) pulsos[k] = false; };
 
-// Controles táctiles (botones HTML con sprites)
-const esTactil = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+// Controles táctiles (botones HTML con sprites; esTactil está arriba, con el ajuste de pantalla)
 function enlazarBoton(id, code) {
   const el = document.getElementById(id);
   const on = e => { e.preventDefault(); if (!teclas[code]) marcarPulso(code); teclas[code] = true; el.classList.add('pressed'); };
@@ -367,7 +422,8 @@ enlazarBoton('tJump', 'Space');
 enlazarBoton('tPower', 'KeyE');
 // tocar / hacer clic en el canvas avanza diálogos
 cv.addEventListener('pointerdown', () => { pulsos.avanzar = true; });
-document.getElementById('wrap').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+// evita que el navegador desplace o haga zoom mientras se juega; las pantallas (menú, pausa…) sí se pueden desplazar
+document.getElementById('wrap').addEventListener('touchmove', e => { if (!e.target.closest('.screen')) e.preventDefault(); }, { passive: false });
 
 /* =====================================================================
    PARTÍCULAS (coordenadas de mundo; "pantalla: true" para fijas)
