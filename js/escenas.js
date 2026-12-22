@@ -637,13 +637,14 @@ function pasoResumen() {
    PANTALLAS HTML
 ===================================================================== */
 const $ = id => document.getElementById(id);
-const pantallas = ['screenTitle', 'screenGameOver', 'screenVictory', 'screenPausa'];
+const pantallas = ['screenModo', 'screenTitle', 'screenGameOver', 'screenVictory', 'screenPausa', 'screenCarrera'];
 function ocultarPantallas() { pantallas.forEach(s => $(s).classList.add('hidden')); }
 function mostrar(id) { ocultarPantallas(); $(id).classList.remove('hidden'); }
 function refrescarTactil() {
   const tactil = modoTactil();
-  $('touchControls').classList.toggle('visible', tactil && G.estado === 'jugando');
-  $('btnPausa').classList.toggle('hidden', G.estado !== 'jugando');
+  const enJuego = G.estado === 'jugando' || (G.estado === 'carrera' && !(C && C.fase === 'resultados'));
+  $('touchControls').classList.toggle('visible', tactil && enJuego);
+  $('btnPausa').classList.toggle('hidden', !enJuego);
   $('btnSaltar').classList.toggle('hidden', !(tactil && G.estado === 'escena'));
 }
 const pidiendoGirar = () => document.body.classList.contains('girar');
@@ -651,7 +652,7 @@ const pidiendoGirar = () => document.body.classList.contains('girar');
 function pantallaCambiada() {
   if (pidiendoGirar()) { // teléfono en vertical: la partida queda en pausa hasta volver a horizontal
     for (const k in teclas) teclas[k] = false;
-    if (G.estado === 'jugando') pausar();
+    if (G.estado === 'jugando' || G.estado === 'carrera') pausar();
   }
   refrescarTactil();
 }
@@ -667,25 +668,44 @@ function pantallaCompletaMovil() {
 }
 
 function irAlMenu() {
-  G.estado = 'menu'; G.L = null; PART = [];
+  if (G.modo === 'carrera') salirDeCarrera();
+  G.estado = 'menu'; G.modo = null; G.L = null; PART = [];
   AudioSys.pararCancion(); AudioSys.atenuar(1); // por si se sale desde la pausa o a mitad del concierto
-  mostrar('screenTitle');
+  mostrar('screenModo');
   AudioSys.musicaTema('menu');
-  let cap = 0;
-  try { cap = +(localStorage.getItem('juntos_capitulo') || 0); } catch (e) { cap = 0; }
-  $('btnContinuar').classList.toggle('hidden', !(cap > 0));
-  $('btnContinuarTxt').textContent = `Continuar: ${GUION[cap] ? GUION[cap].titulo : ''}`;
-  $('btnContinuar').dataset.cap = cap;
   refrescarTactil();
 }
+// Segundo paso del inicio: elegir a quién se controla. Las tarjetas cambian según el modo.
+function elegirModo(modo) {
+  G.modo = modo;
+  const carrera = modo === 'carrera';
+  $('textoElegir').textContent = carrera ? '¿Quién conduce? (quien no elijas correrá contra ti… o a tu lado)' : '¿A quién vas a controlar? (quien no elijas te esperará al final de cada capítulo)';
+  $('btnPlayTxt').textContent = carrera ? '¡A CORRER!' : 'JUGAR';
+  $('subtitulo').textContent = carrera ? 'Gran Premio del Distrito Musical' : 'Cinco reencuentros, una canción y un hogar';
+  for (const t of ['he', 'ella']) {
+    const P = carrera ? PERFILES_KART[t] : PERFILES[t], id = t === 'he' ? 'He' : 'Ella';
+    $('pw' + id).textContent = P.poder; $('dt' + id).textContent = P.detalle; $('st' + id).textContent = P.estilo;
+    $('ico' + id).src = spriteURL(carrera ? P.icono : (t === 'he' ? 'saxo_mini' : 'piano'), 60);
+  }
+  let cap = 0;
+  try { cap = +(localStorage.getItem('juntos_capitulo') || 0); } catch (e) { cap = 0; }
+  $('btnContinuar').classList.toggle('hidden', carrera || !(cap > 0));
+  $('btnContinuarTxt').textContent = `Continuar: ${GUION[cap] ? GUION[cap].titulo : ''}`;
+  $('btnContinuar').dataset.cap = cap;
+  ponerAyuda(carrera);
+  mostrar('screenTitle');
+}
 function pausar() {
-  if (G.estado !== 'jugando') return;
-  G.estado = 'pausa'; refrescarTactil();
+  if (G.estado !== 'jugando' && G.estado !== 'carrera') return;
+  G.estadoPausa = G.estado; G.estado = 'pausa'; refrescarTactil();
+  $('btnReiniciar').textContent = G.modo === 'carrera' ? '↻ Reiniciar carrera' : '↻ Reiniciar capítulo';
   mostrar('screenPausa');
   AudioSys.atenuar(0.3);
+  if (G.modo === 'carrera') AudioSys.motorKart(false);
 }
 function reanudar() {
-  ocultarPantallas(); G.estado = 'jugando'; refrescarTactil(); AudioSys.atenuar(1); limpiarPulsos();
+  ocultarPantallas(); G.estado = G.estadoPausa || 'jugando'; refrescarTactil(); AudioSys.atenuar(1); limpiarPulsos();
+  if (G.modo === 'carrera') AudioSys.motorKart(true);
 }
 function mostrarGameOver() {
   const otro = otroDe(G.personaje);
@@ -712,6 +732,69 @@ function victoriaFinal() {
   try { localStorage.setItem('juntos_capitulo', 0); } catch (e) { /* sin almacenamiento */ }
 }
 
+// Imagen de la tarjeta «Historia»: un escenario del juego (el parque al atardecer del capítulo 1)
+// dibujado con los mismos sprites y colores del nivel.
+function miniaturaHistoria() {
+  const k = 2, w = 420, h = 190, S = 0.74; // lienzo al doble para que se vea nítida; S = escala del mundo del juego
+  const cv2 = document.createElement('canvas'); cv2.width = w * k; cv2.height = h * k;
+  const g = cv2.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.scale(k * S, k * S);
+  const LW = w / S, LH = h / S, suelo = LH - 52; // medidas en unidades del juego
+  const sp = (n, x, y, o) => dibujarSprite(g, n, x, y, o);
+  // cielo de atardecer
+  const cielo = g.createLinearGradient(0, 0, 0, LH);
+  cielo.addColorStop(0, '#ff9a5a'); cielo.addColorStop(0.5, '#ec7096'); cielo.addColorStop(1, '#8a3f7e');
+  g.fillStyle = cielo; g.fillRect(0, 0, LW, LH);
+  // sol con halo
+  g.fillStyle = 'rgba(255,224,138,.25)'; g.beginPath(); g.arc(LW - 120, 62, 60, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,224,138,.35)'; g.beginPath(); g.arc(LW - 120, 62, 46, 0, 7); g.fill();
+  g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(LW - 120, 62, 34, 0, 7); g.fill();
+  // nubes
+  g.fillStyle = 'rgba(255,200,220,.5)';
+  for (const [x, y, r] of [[90, 38, 56], [250, 22, 44], [470, 48, 60]]) { g.beginPath(); g.ellipse(x, y, r, r * 0.22, 0, 0, 7); g.fill(); }
+  // colinas y árboles lejanos
+  g.fillStyle = '#7a3d68';
+  for (let i = -1; i < 3; i++) { const x = i * 330; g.beginPath(); g.moveTo(x, LH); g.quadraticCurveTo(x + 165, suelo - 120, x + 330, LH); g.fill(); }
+  g.save(); g.globalAlpha = 0.3;
+  for (const x of [30, 150, 330, 470, 580]) sp('arbol', x, suelo - 14, { h: 100, centro: true });
+  g.restore();
+  g.fillStyle = '#5e2d55';
+  for (let i = -1; i < 3; i++) { const x = i * 300 + 120; g.beginPath(); g.moveTo(x, LH); g.quadraticCurveTo(x + 150, suelo - 62, x + 300, LH); g.fill(); }
+  // farol al fondo
+  g.fillStyle = '#2b1a3e'; g.fillRect(LW - 78, suelo - 96, 5, 96);
+  g.fillStyle = 'rgba(255,214,150,.3)'; g.beginPath(); g.arc(LW - 75.5, suelo - 100, 20, 0, 7); g.fill();
+  g.fillStyle = '#ffd8a0'; g.beginPath(); g.arc(LW - 75.5, suelo - 100, 9, 0, 7); g.fill();
+  // suelo: tierra con borde de pasto (misma baldosa del nivel)
+  if (!patronTierra) crearPatronTierra();
+  g.fillStyle = patronTierra || '#a95f2b'; g.fillRect(0, suelo + 46, LW, LH - suelo);
+  const f = FR.suelo_grande;
+  if (f) {
+    const alto = 62, kk = alto / f.h, an = (f.w - 52) * kk; // se repite el tramo central de la baldosa
+    for (let x = 0; x < LW; x += an) g.drawImage(ATLAS, f.x + 26, f.y, f.w - 52, f.h, x, suelo - 4, an + 0.5, alto);
+  }
+  // escena: árbol grande, bandera, arbusto, flores
+  sp('arbol', 92, suelo + 2, { h: 205, centro: true });
+  sp('bandera', 24, suelo + 2, { h: 70, centro: true });
+  sp('arbusto', LW - 120, suelo + 3, { h: 44, centro: true });
+  for (const [x, c] of [[132, 0], [366, 1], [470, 0], [LW - 38, 1]]) sp('margarita', x, suelo + 3, { h: 24, centro: true, flip: !!c });
+  // monedas en arco
+  for (let i = 0; i < 4; i++) { const x = 158 + i * 28, y = suelo - 58 - Math.sin(i / 3 * Math.PI) * 30; sp('moneda1', x, y, { h: 26, medio: true }); }
+  // la pareja, frente a frente, con corazones y notas
+  sp('ella_idle1', 296, suelo + 2, { h: 112 });
+  sp('he_saxo', 380, suelo + 2, { h: 112, flip: true });
+  sp('corazon', 338, suelo - 138, { h: 34, medio: true });
+  sp('corazon', 322, suelo - 166, { h: 20, medio: true, alpha: 0.8 });
+  sp('corazon', 356, suelo - 160, { h: 16, medio: true, alpha: 0.7 });
+  sp('nota_rosa', 418, suelo - 124, { h: 28, medio: true });
+  sp('nota_dorada', 448, suelo - 82, { h: 26, medio: true });
+  sp('perro', 232, suelo + 2, { h: 42, centro: true });
+  // viñeta suave
+  const vin = g.createRadialGradient(LW / 2, LH / 2, LH * 0.5, LW / 2, LH / 2, LW * 0.62);
+  vin.addColorStop(0, 'rgba(20,6,40,0)'); vin.addColorStop(1, 'rgba(20,6,40,.35)');
+  g.fillStyle = vin; g.fillRect(0, 0, LW, LH);
+  try { return cv2.toDataURL(); } catch (e) { return spriteURL('beso', 300); }
+}
+
 function prepararHTML() {
   $('imgHeCara').src = spriteURL('he_grande', 260);
   $('imgEllaCara').src = spriteURL('ella_grande', 260);
@@ -733,7 +816,15 @@ function prepararHTML() {
   const fondo = (id, n) => { const u = spriteURL(n, 120); if (u) $(id).style.backgroundImage = `url(${u})`; };
   fondo('tPad', 'dpad');
   fondo('tJump', 'boton_a'); fondo('tPower', 'boton_b'); fondo('btnPausa', 'boton_pausa');
-  const ayuda = [[['flecha_izq', 'flecha_der'], 'Moverse (camina… y corre)'], [['flecha_aba'], 'Agacharse · barrida de ' + NOMBRES.he], [['flecha_arr', 'boton_a2'], 'Saltar (Espacio)'], [['boton_b2'], 'Poder musical (E)'], [['boton_pausa'], 'Pausa (P / Esc)']];
+  $('imgHeCaraM').src = $('imgHeCara').src; $('imgEllaCaraM').src = $('imgEllaCara').src;
+  $('imgModoHistoria').src = miniaturaHistoria();
+  $('imgModoCarrera').src = miniaturaCarrera();
+  ponerAyuda(false);
+}
+function ponerAyuda(carrera) {
+  const ayuda = carrera
+    ? [[['flecha_izq', 'flecha_der'], 'Girar'], [['flecha_aba'], 'Frenar'], [['boton_a2'], 'Saltar y derrapar (Espacio)'], [['boton_b2'], 'Usar objeto (E)'], [['boton_pausa'], 'Pausa (P / Esc)']]
+    : [[['flecha_izq', 'flecha_der'], 'Moverse (camina… y corre)'], [['flecha_aba'], 'Agacharse · barrida de ' + NOMBRES.he], [['flecha_arr', 'boton_a2'], 'Saltar (Espacio)'], [['boton_b2'], 'Poder musical (E)'], [['boton_pausa'], 'Pausa (P / Esc)']];
   $('ayuda').innerHTML = ayuda.map(([ns, txt]) => `<span>${ns.map(n => `<img src="${spriteURL(n, 44)}" alt="">`).join('')}${txt}</span>`).join('');
 }
 
@@ -744,6 +835,7 @@ function dibujarPrevias() {
     const c = $(t === 'he' ? 'prevHe' : 'prevElla'); if (!c) continue;
     const g = c.getContext('2d'), a = PREVIA[t];
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 150, 150);
+    if (G.modo === 'carrera') { $(t === 'he' ? 'lblHe' : 'lblElla').textContent = dibujarPreviaKart(g, t, G.tiempo); continue; }
     const fases = [['caminar', 2800, 'caminando'], ['correr', 1700, 'corriendo'], ['salto', 1300, t === 'he' ? 'salto firme' : 'salto alto y planeo'], ['poder', 1500, t === 'he' ? '🎷 saxofón' : '🎹 piano y voz'], ['idle', 1400, 'en reposo']];
     const total = fases.reduce((s, f) => s + f[1], 0);
     let tt = (G.tiempo + (t === 'ella' ? 0 : 0)) % total, fase = fases[0];
@@ -810,6 +902,10 @@ function actualizar() {
       if (G.estado === 'jugando' && p.enSuelo && p.x > m.x - 170 && Math.abs(p.y - m.y) < 140) iniciarLlegada(); // también si se pasó de largo
       break;
     }
+    case 'carrera':
+      if (tomar('pausa') && C.fase !== 'resultados') { pausar(); break; }
+      actualizarCarrera();
+      break;
     case 'escena':
       if (tomar('saltarEscena')) Escena.saltar();
       Escena.actualizar();
@@ -836,6 +932,7 @@ function actualizar() {
 function dibujar() {
   ctx.setTransform(ESC, 0, 0, ESC, 0, 0);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  if (G.modo === 'carrera' && C && (G.estado === 'carrera' || G.estado === 'pausa')) { dibujarCarrera(); return; }
   if (!G.L) {
     dibujarFondoMenu();
     if (G.estado === 'escena') Escena.dibujar();
@@ -899,13 +996,19 @@ function bucle(t) {
 ===================================================================== */
 $('cardHe').addEventListener('click', () => { G.personaje = 'he'; $('cardHe').classList.add('sel'); $('cardElla').classList.remove('sel'); });
 $('cardElla').addEventListener('click', () => { G.personaje = 'ella'; $('cardElla').classList.add('sel'); $('cardHe').classList.remove('sel'); });
-$('btnPlay').addEventListener('click', () => { AudioSys.init(); pantallaCompletaMovil(); const c = Math.trunc(+(new URLSearchParams(location.search).get('capitulo') || 1)) - 1; empezarJuego(Number.isFinite(c) ? clamp(c, 0, GUION.length - 1) : 0); });
+$('modoHistoria').addEventListener('click', () => elegirModo('historia'));
+$('modoCarrera').addEventListener('click', () => elegirModo('carrera'));
+for (const id of ['modoHistoria', 'modoCarrera']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(id).click(); } });
+$('btnVolver').addEventListener('click', () => { G.modo = null; mostrar('screenModo'); });
+$('btnCarreraOtra').addEventListener('click', () => { AudioSys.init(); iniciarCarrera(); });
+$('btnCarreraMenu').addEventListener('click', irAlMenu);
+$('btnPlay').addEventListener('click', () => { AudioSys.init(); pantallaCompletaMovil(); if (G.modo === 'carrera') { iniciarCarrera(); return; } const c = Math.trunc(+(new URLSearchParams(location.search).get('capitulo') || 1)) - 1; empezarJuego(Number.isFinite(c) ? clamp(c, 0, GUION.length - 1) : 0); });
 $('btnContinuar').addEventListener('click', () => { AudioSys.init(); pantallaCompletaMovil(); empezarJuego(clamp(+$('btnContinuar').dataset.cap || 0, 0, GUION.length - 1)); });
 $('btnRetry').addEventListener('click', reintentar);
 $('btnMenu').addEventListener('click', irAlMenu);
 $('btnAgain').addEventListener('click', irAlMenu);
 $('btnReanudar').addEventListener('click', reanudar);
-$('btnReiniciar').addEventListener('click', () => { ocultarPantallas(); AudioSys.atenuar(1); G.puntos = G.st.puntosIni; iniciarCapitulo(G.nivelIdx); });
+$('btnReiniciar').addEventListener('click', () => { if (G.modo === 'carrera') { AudioSys.atenuar(1); iniciarCarrera(); return; } ocultarPantallas(); AudioSys.atenuar(1); G.puntos = G.st.puntosIni; iniciarCapitulo(G.nivelIdx); });
 $('btnSaltar').addEventListener('click', e => { e.stopPropagation(); if (G.estado === 'escena') Escena.saltar(); });
 $('btnSalir').addEventListener('click', irAlMenu);
 $('btnPausa').addEventListener('click', e => { e.stopPropagation(); pausar(); });
@@ -917,6 +1020,7 @@ cargarAtlas().then(() => {
   const q = new URLSearchParams(location.search);
   if (q.get('pj') === 'ella') $('cardElla').click();
   irAlMenu();
+  if (q.get('modo') === 'carrera' || q.get('modo') === 'historia') elegirModo(q.get('modo'));
   requestAnimationFrame(bucle);
 }).catch(e => {
   $('subtitulo').textContent = '⚠ No se pudieron cargar los sprites — ejecuta "node cortar_sprites.js" en la carpeta del juego.';

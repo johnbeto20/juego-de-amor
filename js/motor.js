@@ -106,16 +106,26 @@ const FUENTE = '"Segoe UI", "Trebuchet MS", system-ui, sans-serif';
 // ---------- Atlas de sprites ----------
 let ATLAS = null, FR = {};
 
-function cargarAtlas() {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => { ATLAS = img; res(); };
-    img.onerror = rej;
-    if (window.ATLAS_B64 && window.ATLAS_FRAMES) { FR = window.ATLAS_FRAMES; img.src = window.ATLAS_B64; }
-    else {
-      fetch('sprites/atlas.json').then(r => r.json()).then(m => { FR = m.frames; img.src = 'sprites/atlas.png'; }).catch(rej);
-    }
-  });
+// Dos atlas: el de la historia (atlas) y el de la carrera (atlas_carrera). Se juntan en un solo
+// lienzo (el segundo debajo del primero) para que todo el dibujo use la misma fuente.
+async function cargarAtlas() {
+  const imagen = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  const parte = async (b64, frames, png, json) => {
+    if (window[b64] && window[frames]) return { frames: window[frames], img: await imagen(window[b64]) };
+    const m = await (await fetch(json)).json();
+    return { frames: m.frames, img: await imagen(png) };
+  };
+  const a = await parte('ATLAS_B64', 'ATLAS_FRAMES', 'sprites/atlas.png', 'sprites/atlas.json');
+  let b = null;
+  try { b = await parte('ATLAS2_B64', 'ATLAS2_FRAMES', 'sprites/atlas_carrera.png', 'sprites/atlas_carrera.json'); } catch (e) { b = null; } // sin él, solo falla el modo carrera
+  FR = { ...a.frames };
+  if (!b) { ATLAS = a.img; return; }
+  const c = document.createElement('canvas');
+  c.width = Math.max(a.img.width, b.img.width); c.height = a.img.height + b.img.height;
+  const g = c.getContext('2d');
+  g.drawImage(a.img, 0, 0); g.drawImage(b.img, 0, a.img.height);
+  for (const n in b.frames) FR[n] = { ...b.frames[n], y: b.frames[n].y + a.img.height };
+  ATLAS = c;
 }
 
 /* Dibuja un sprite con el pie en (x, y).
@@ -161,6 +171,7 @@ const TEMAS = {
   festival: { bpm: 116, estilo: 'arpegio', acordes: [[60, 64, 67, 72], [55, 59, 62, 67], [57, 60, 64, 69], [53, 57, 60, 65]] },
   cueva:   { bpm: 58, estilo: 'celesta', acordes: [[57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67], [52, 56, 59, 64]] },
   jefe:    { bpm: 138, estilo: 'jefe', acordes: [[45, 48, 52], [41, 45, 48], [43, 47, 50], [40, 44, 47]] },
+  carrera: { bpm: 134, estilo: 'carrera', acordes: [[57, 60, 64, 69], [53, 57, 60, 65], [48, 52, 55, 60], [55, 59, 62, 67]] },
   mirador: { bpm: 64, estilo: 'celesta', acordes: [[53, 57, 60, 64], [57, 60, 64, 67], [50, 53, 57, 60], [58, 62, 65, 69]] },
   final:   { bpm: 74, estilo: 'arpegio', acordes: [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]] },
 };
@@ -316,6 +327,39 @@ const AudioSys = {
     });
     return CANCION.length * d * 4;
   },
+  // ---- carrera de karts ----
+  sfxCuenta(ya) { if (ya) { this.nota(880, 0.55, 'square', 0.09); this.nota(1320, 0.65, 'sine', 0.07, null, 0.02); } else this.nota(440, 0.18, 'square', 0.08); },
+  sfxHop() { this.nota(320, 0.13, 'triangle', 0.08, null, 0, 700); },
+  sfxCajaItem() { [76, 80, 84, 88, 91].forEach((m, i) => this.nota(nf(m), 0.13, 'square', 0.045, null, i * 0.05)); },
+  sfxRuleta() { this.nota(azar(800, 1300), 0.04, 'square', 0.022); },
+  sfxTurboKart() { this.ruido(0.8, 0.09, 2400, 'bandpass'); this.nota(180, 0.7, 'sawtooth', 0.05, null, 0, 900); },
+  sfxChoqueKart() { this.nota(130, 0.25, 'square', 0.12, null, 0, 50); this.ruido(0.25, 0.12, 700); },
+  sfxGiroKart() { this.nota(760, 0.75, 'sawtooth', 0.06, null, 0, 140); this.ruido(0.55, 0.06, 1800, 'bandpass'); },
+  sfxChispa(n) { this.nota(nf(80 + n * 5), 0.1, 'square', 0.04); },
+  sfxVuelta(ultima) { (ultima ? [72, 76, 79, 84, 88, 91] : [72, 76, 79, 84]).forEach((m, i) => this.nota(nf(m), 0.16, 'triangle', 0.1, null, i * 0.07)); },
+  sfxMeta() { [72, 72, 79, 76, 79, 84, 88].forEach((m, i) => this.nota(nf(m), i === 6 ? 0.9 : 0.2, 'triangle', 0.12, null, i * 0.14)); [60, 64, 67].forEach(m => this.nota(nf(m), 1.2, 'sine', 0.06, null, 0.9)); },
+  sfxEscudoKart() { this.nota(560, 0.35, 'sine', 0.1, null, 0, 1400); this.nota(840, 0.3, 'triangle', 0.06, null, 0.06, 1680); },
+  sfxOnda() { this.nota(1300, 0.35, 'sine', 0.08, null, 0, 260); this.ruido(0.2, 0.05, 3000, 'bandpass'); },
+  // motor del kart: dos osciladores filtrados cuyo tono sube con la velocidad
+  motorKart(on) {
+    if (!this.ctx) return;
+    if (on && !this.motorNodo) {
+      const o1 = this.ctx.createOscillator(), o2 = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+      o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0;
+      o1.connect(f); o2.connect(f); f.connect(g); g.connect(this.sfx); o1.start(); o2.start();
+      this.motorNodo = { o1, o2, f, g };
+    } else if (!on && this.motorNodo) {
+      const n = this.motorNodo; this.motorNodo = null;
+      n.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+      setTimeout(() => { try { n.o1.stop(); n.o2.stop(); } catch (e) { /* ya detenido */ } }, 400);
+    }
+  },
+  motorKartVel(v, extra) {
+    const n = this.motorNodo; if (!n) return;
+    const t = this.ctx.currentTime, f0 = 52 + v * 125 + (extra || 0) * 40;
+    n.o1.frequency.setTargetAtTime(f0, t, 0.05); n.o2.frequency.setTargetAtTime(f0 * 1.007, t, 0.05);
+    n.f.frequency.setTargetAtTime(330 + v * 950, t, 0.05); n.g.gain.setTargetAtTime(0.022 + v * 0.026, t, 0.08);
+  },
   // Serenata del capítulo 1: el saxo toca el comienzo de "nuestra canción"
   serenata() {
     if (!this.ctx) return 3;
@@ -366,6 +410,13 @@ const AudioSys = {
         if (b === 0 || b === 3 || b === 6) ch.forEach(m => this.nota(nf(m + 12), corchea * 0.5, 'sawtooth', 0.025, M, w));
         if (b % 2 === 0) this.ruido(0.05, b % 4 === 0 ? 0.08 : 0.03, b % 4 === 0 ? 180 : 5000, b % 4 === 0 ? 'lowpass' : 'highpass', w, M);
         if (s % 32 === 24) [0, 1, 2, 1].forEach((k, i) => this.nota(nf(ch[k] + 24), corchea * 0.7, 'triangle', 0.04, M, w + i * corchea * 0.5));
+      } else if (tm.estilo === 'carrera') { // bombo, bajo corrido, arpegio y el saxo tocando "nuestra canción"
+        if (b % 2 === 0) this.nota(150, 0.13, 'sine', 0.2, M, w, 46);
+        if (b === 2 || b === 6) { this.ruido(0.1, 0.07, 1900, 'bandpass', w, M); this.nota(200, 0.07, 'triangle', 0.05, M, w, 120); }
+        if (b % 2 === 1) this.ruido(0.03, 0.03, 7500, 'highpass', w, M);
+        this.nota(nf(ch[0] - 12 + (b === 3 || b === 7 ? 12 : 0)), corchea * 0.8, 'sawtooth', 0.07, M, w);
+        this.nota(nf(ch[(s * 3) % ch.length] + 12), corchea * 0.55, 'square', 0.022, M, w);
+        if (s % 4 === 0 && Math.floor(s / 16) % 8 < 5) this.saxo(nf(CANCION[Math.floor(s / 16) % 8][(s % 16) / 4]), corchea * 3.4, w, 0.05, M);
       } else if (tm.estilo === 'celesta') {
         if (b === 0) ch.forEach(m => this.nota(nf(m), corchea * 8.5, 'sine', 0.03, M, w));
         if (b === 0 || b === 3 || b === 5) {

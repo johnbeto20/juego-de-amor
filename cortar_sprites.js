@@ -6,7 +6,8 @@
 //   sprites/atlas.json      coordenadas
 //   sprites/atlas_data.js   atlas embebido en base64 (funciona con doble clic / file://)
 //
-// Uso: node cortar_sprites.js
+// Uso: node cortar_sprites.js            (hojas 1-3 → sprites/atlas.*)
+//      node cortar_sprites.js carrera    (hoja del modo carrera → sprites/atlas_carrera.*)
 const sharp = require('sharp');
 const fs = require('fs');
 const path = require('path');
@@ -15,6 +16,7 @@ const OUT = path.join(__dirname, 'sprites');
 const S1 = 'Musical Couple Pixel Art Sprite Sheet-1.png';
 const S2 = 'Chibi Music Adventure Sprite Sheet-2.png';
 const S3 = 'sprites/Musical Pixel Art Sprite Atlas.png'; // monstruos, obstáculos y bloques nuevos
+const S4 = 'sprites/sprint-cards.png'; // modo carrera: karts, objetos, obstáculos y HUD
 
 // Factor de escala (px de juego por px de la hoja) por grupo de dibujo.
 // Cada fila de las hojas se dibujó a un tamaño distinto; estos factores dejan a
@@ -284,8 +286,127 @@ const CUTS = [
   ['b_lava',      S3, 1253, 909, 83, 87, { gh: 40 }],
   ['isla',        S3, 1342, 868, 184, 138, { gh: 100 }],
 ];
+
+// Modo carrera: hoja 4, todo a tamaño nativo. Se empaqueta aparte (node cortar_sprites.js carrera)
+const CUTS_CARRERA = [
+  // karts de John (saxo dorado): vistas de frente, de lado y de espalda
+  ['k_he_frente',   S4, 129, 36, 81, 83, { nativo: true }],
+  ['k_he_3q',       S4, 239, 34, 88, 81, { nativo: true }],
+  ['k_he_lado',     S4, 345, 36, 103, 81, { nativo: true }],
+  ['k_he_atras3',   S4, 467, 33, 93, 83, { nativo: true }],
+  ['k_he_atras',    S4, 581, 33, 82, 82, { nativo: true }],
+  ['k_he_perfil1',  S4, 689, 34, 94, 81, { nativo: true }],
+  ['k_he_perfil2',  S4, 805, 34, 94, 79, { nativo: true }],
+  ['k_he_perfil3',  S4, 924, 36, 94, 78, { nativo: true }],
+  ['k_he_perfil4',  S4, 1041, 36, 94, 78, { nativo: true }],
+  ['k_he_derrape',  S4, 126, 130, 102, 75, { nativo: true }],
+  ['k_he_humo',     S4, 257, 131, 116, 74, { nativo: true }],
+  ['k_he_turbo',    S4, 392, 126, 139, 82, { nativo: true }],
+  ['k_he_festeja',  S4, 547, 128, 132, 81, { nativo: true }],
+  ['k_he_amor',     S4, 710, 130, 125, 80, { nativo: true }],
+  ['k_he_nota',     S4, 858, 127, 138, 86, { nativo: true }],
+  ['k_he_copa',     S4, 1014, 120, 117, 90, { nativo: true }],
+  // karts de Yerly (piano rosa)
+  ['k_ella_frente', S4, 130, 244, 79, 83, { nativo: true }],
+  ['k_ella_3q',     S4, 241, 243, 86, 83, { nativo: true }],
+  ['k_ella_lado',   S4, 348, 244, 95, 82, { nativo: true }],
+  ['k_ella_atras3', S4, 469, 244, 89, 80, { nativo: true }],
+  ['k_ella_atras',  S4, 581, 243, 82, 80, { nativo: true }],
+  ['k_ella_perfil1', S4, 688, 243, 98, 81, { nativo: true }],
+  ['k_ella_perfil2', S4, 804, 243, 97, 80, { nativo: true }],
+  ['k_ella_perfil3', S4, 920, 245, 99, 78, { nativo: true }],
+  ['k_ella_perfil4', S4, 1042, 246, 95, 77, { nativo: true }],
+  ['k_ella_derrape', S4, 129, 340, 101, 79, { nativo: true }],
+  ['k_ella_humo',   S4, 251, 340, 118, 79, { nativo: true }],
+  ['k_ella_turbo',  S4, 386, 334, 145, 87, { nativo: true }],
+  ['k_ella_festeja', S4, 546, 336, 135, 84, { nativo: true }],
+  ['k_ella_amor',   S4, 709, 339, 130, 83, { nativo: true }],
+  ['k_ella_nota',   S4, 861, 339, 132, 83, { nativo: true }],
+  ['k_ella_copa',   S4, 1014, 328, 118, 95, { nativo: true }],
+  // objetos / premios
+  ['k_corazon',     S4, 30, 455, 56, 51, { nativo: true }],
+  ['k_corazon_br',  S4, 104, 448, 71, 56, { nativo: true }],
+  ['k_escudo_c',    S4, 193, 449, 58, 60, { nativo: true }],
+  ['k_nota_r',      S4, 273, 450, 62, 54, { nativo: true }],
+  ['k_nota_a',      S4, 354, 449, 60, 55, { nativo: true }],
+  ['k_clave',       S4, 434, 443, 41, 75, { nativo: true }],
+  ['k_estrella',    S4, 499, 450, 58, 56, { nativo: true }],
+  ['k_moneda',      S4, 575, 451, 53, 54, { nativo: true }],
+  ['k_turbo',       S4, 640, 455, 64, 49, { nativo: true }],
+  ['k_escudo',      S4, 718, 446, 57, 63, { nativo: true }],
+  ['k_mic',         S4, 792, 448, 56, 59, { nativo: true }],
+  ['k_bomba',       S4, 863, 440, 70, 69, { nativo: true }],
+  ['k_metro',       S4, 948, 445, 53, 67, { nativo: true }],
+  ['k_disco',       S4, 1017, 450, 60, 59, { nativo: true }],
+  ['k_audif',       S4, 1092, 448, 65, 61, { nativo: true }],
+  ['k_partitura',   S4, 1168, 449, 75, 62, { nativo: true }],
+  ['k_saxo',        S4, 1254, 442, 68, 74, { nativo: true }],
+  ['k_piano',       S4, 1335, 457, 102, 47, { nativo: true }],
+  // obstáculos de la pista
+  ['k_bafles',      S4, 12, 550, 122, 75, { nativo: true, solo: true }],
+  ['k_barrera_eq',  S4, 146, 560, 112, 62, { nativo: true, solo: true }],
+  ['k_pad',         S4, 283, 595, 53, 29, { nativo: true, solo: true }],
+  ['k_tambor',      S4, 370, 556, 84, 69, { nativo: true, solo: true }],
+  ['k_focos',       S4, 470, 545, 90, 70, { nativo: true, solo: true }],
+  ['k_derrame',     S4, 573, 560, 81, 70, { nativo: true, solo: true }],
+  ['k_confeti',     S4, 661, 562, 64, 59, { nativo: true, solo: true }],
+  ['k_cono',        S4, 736, 545, 67, 82, { nativo: true, solo: true }],
+  ['k_valla',       S4, 812, 559, 113, 64, { nativo: true, solo: true }],
+  // monstruos de la pista
+  ['k_m_tambor',    S4, 952, 553, 104, 75, { nativo: true, solo: true }],
+  ['k_m_fantasma',  S4, 1066, 554, 80, 72, { nativo: true, solo: true }],
+  ['k_m_metro',     S4, 1158, 545, 81, 81, { nativo: true, solo: true }],
+  ['k_m_bafle',     S4, 1246, 545, 105, 79, { nativo: true, solo: true }],
+  ['k_m_vinilo',    S4, 1355, 546, 86, 78, { nativo: true, solo: true }],
+  // efectos
+  ['k_humo1',       S4, 12, 665, 79, 45, { nativo: true }],
+  ['k_humo2',       S4, 99, 669, 43, 36, { nativo: true }],
+  ['k_humo3',       S4, 144, 666, 70, 39, { nativo: true }],
+  ['k_viento1',     S4, 208, 659, 74, 50, { nativo: true }],
+  ['k_viento2',     S4, 276, 663, 58, 46, { nativo: true }],
+  ['k_choque',      S4, 342, 655, 63, 54, { nativo: true }],
+  ['k_estrellitas', S4, 424, 650, 77, 61, { nativo: true }],
+  ['k_corazones',   S4, 516, 655, 71, 51, { nativo: true }],
+  ['k_brillos',     S4, 599, 659, 59, 49, { nativo: true }],
+  ['k_pentagrama',  S4, 673, 656, 128, 56, { nativo: true }],
+  ['k_cometa',      S4, 814, 664, 102, 43, { nativo: true }],
+  ['k_llama',       S4, 924, 663, 72, 43, { nativo: true }],
+  ['k_notas_vuelo', S4, 1130, 652, 184, 58, { nativo: true }],
+  ['k_anillo',      S4, 1337, 650, 81, 64, { nativo: true }],
+  // decoración de la ciudad y de la pista
+  ['k_farolas',     S4, 500, 745, 95, 106, { nativo: true }],
+  ['k_cartel_eq',   S4, 418, 763, 70, 51, { nativo: true, solo: true }],
+  ['k_cartel_notas', S4, 601, 761, 77, 78, { nativo: true, solo: true }],
+  ['k_banco',       S4, 409, 826, 79, 44, { nativo: true, solo: true }],
+  ['k_macetero',    S4, 425, 877, 60, 28, { nativo: true, solo: true }],
+  ['k_arbusto',     S4, 499, 857, 94, 48, { nativo: true, solo: true }],
+  ['k_muro',        S4, 601, 848, 86, 57, { nativo: true, solo: true }],
+  ['k_flechas_der', S4, 10, 838, 99, 21, { nativo: true, solo: true }],
+  ['k_flechas_izq', S4, 10, 868, 55, 33, { nativo: true, solo: true }],
+  ['k_baranda',     S4, 242, 868, 158, 31, { nativo: true, solo: true }],
+  ['k_mundo_ciudad', S4, 708, 774, 246, 62, { nativo: true }],
+  // interfaz de la carrera
+  ['k_ico_he',      S4, 18, 955, 56, 51, { nativo: true }],
+  ['k_ico_ella',    S4, 16, 1012, 69, 58, { nativo: true }],
+  ['k_n3',          S4, 972, 958, 34, 45, { nativo: true }],
+  ['k_n2',          S4, 1012, 958, 34, 44, { nativo: true }],
+  ['k_n1',          S4, 1054, 958, 26, 44, { nativo: true }],
+  ['k_bandera',     S4, 1104, 947, 85, 63, { nativo: true }],
+  ['k_pos1',        S4, 268, 1017, 50, 41, { nativo: true }],
+  ['k_pos2',        S4, 334, 1018, 59, 40, { nativo: true }],
+  ['k_pos3',        S4, 411, 1018, 54, 40, { nativo: true }],
+  ['k_pos4',        S4, 482, 1024, 45, 33, { nativo: true }],
+  ['k_pos5',        S4, 542, 1024, 46, 33, { nativo: true }],
+  ['k_pos6',        S4, 603, 1024, 45, 33, { nativo: true }],
+  ['k_caja1',       S4, 785, 1021, 50, 44, { nativo: true }],
+  ['k_caja2',       S4, 841, 1020, 49, 45, { nativo: true }],
+  ['k_caja3',       S4, 899, 1021, 48, 42, { nativo: true }],
+  ['k_caja4',       S4, 955, 1021, 43, 41, { nativo: true }],
+  ['k_meta_arco',   S4, 1226, 1020, 182, 60, { nativo: true }],
+  ['k_meta_pancarta', S4, 1065, 1022, 135, 58, { nativo: true }],
+];
 // Umbral de transparencia por hoja: la hoja 3 tiene un resplandor semitransparente alrededor de cada dibujo
-const ALFA_HOJA = { [S3]: 110 };
+const ALFA_HOJA = { [S3]: 110, [S4]: 110 };
 
 // ---------- utilidades sobre RGBA crudo ----------
 function extraer(sheet, x, y, w, h) {
@@ -379,19 +500,235 @@ function anclaCabeza(buf, w, h) {
   return n ? (sx / n + 0.5) / w : 0.5;
 }
 
+/* =====================================================================
+   MODO CARRERA — pilotos con la cara de los personajes de la historia
+   Los karts de la hoja 4 traen otros rostros (John rapado y con perilla). Aquí se les
+   pone la cabeza pixel-art del atlas principal (sprites/atlas.png), se limpia el halo de
+   los bordes, se reduce la paleta y todo se guarda ampliado ×ESC_KART con píxeles nítidos.
+===================================================================== */
+const ESC_KART = 3;  // pilotos e insignias (llevan las cabezas del atlas principal)
+const ESC_RESTO = 2; // objetos, obstáculos, monstruos y HUD
+const COL_CONTORNO = [26, 14, 32];
+// esc: tamaño de la cabeza del atlas respecto a su original · ancla: centro de la piel en esa cabeza
+// arriba: píxeles de pelo sobre la frente en el kart · pelo: zona de la nuca en las vistas de espaldas
+const PILOTO = {
+  he: {
+    pre: 'cara_el_', esc: 0.42, ancla: [55, 47], arriba: 8, borrar: true,
+    cara: { frente: 'normal', '3q': 'normal', lado: 'normal', perfil1: 'normal', perfil2: 'normal', perfil3: 'normal', perfil4: 'normal',
+      derrape: 'decidido', humo: 'normal', turbo: 'decidido', festeja: 'alegre', amor: 'enamorado', nota: 'sonrie', copa: 'alegre' },
+    pelo: { atras: [20, 0, 64, 34], atras3: [24, 0, 74, 36] }, ganancia: [4, 1.2],
+  },
+  ella: {
+    pre: 'cara_ella_', esc: 0.45, ancla: [65, 49], arriba: 8, borrar: false,
+    cara: { frente: 'normal', '3q': 'normal', lado: 'normal', perfil1: 'normal', perfil2: 'normal', perfil3: 'normal', perfil4: 'normal',
+      derrape: 'normal', humo: 'normal', turbo: 'guino', festeja: 'feliz', amor: 'enamorada', nota: 'feliz', copa: 'feliz' },
+    pelo: { atras: [10, 0, 72, 47], atras3: [20, 0, 82, 50] }, ganancia: [0, 1],
+  },
+};
+// Escala de marrones del pelo en el atlas principal (de oscuro a claro)
+const PELO_RAMPA = [[40, 24, 24], [56, 40, 24], [72, 40, 40], [88, 56, 40], [108, 74, 48], [132, 92, 56]];
+
+const lumDe = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
+function hsvDe(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
+  if (d) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+  return [h, mx ? d / mx : 0, mx / 255];
+}
+function esPiel(r, g, b) { const [h, s, v] = hsvDe(r, g, b); return h >= 10 && h <= 42 && s >= 0.22 && s <= 0.8 && v >= 0.6 && r > g && g > b; }
+const VECINOS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+function esBorde(buf, w, h, x, y) {
+  for (const [dx, dy] of VECINOS4) { const qx = x + dx, qy = y + dy; if (qx < 0 || qy < 0 || qx >= w || qy >= h || buf[(qy * w + qx) * 4 + 3] < 20) return true; }
+  return false;
+}
+
+// Rostro = grupo de piezas de piel cercanas a la pieza más grande de la mitad superior (las manos quedan fuera)
+function cajaCara(buf, w, h) {
+  const piel = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (buf[i + 3] > 128 && esPiel(buf[i], buf[i + 1], buf[i + 2])) piel[y * w + x] = 1; }
+  const lab = new Int32Array(w * h).fill(-1), comps = [];
+  for (let s = 0; s < w * h; s++) {
+    if (!piel[s] || lab[s] >= 0) continue;
+    const id = comps.length, st = [s]; lab[s] = id; let n = 0, sx = 0, sy = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
+    while (st.length) {
+      const p = st.pop(), px = p % w, py = (p / w) | 0; n++; sx += px; sy += py;
+      if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const qx = px + dx, qy = py + dy; if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
+        const q = qy * w + qx; if (piel[q] && lab[q] < 0) { lab[q] = id; st.push(q); }
+      }
+    }
+    comps.push({ n, cx: sx / n, cy: sy / n, x0, y0, x1, y1 });
+  }
+  const grandes = comps.filter(c => c.n >= 12 && c.cy < h * 0.5);
+  if (!grandes.length) return null;
+  const semilla = grandes.reduce((a, b) => (b.n > a.n ? b : a));
+  const grupo = comps.filter(c => c.n >= 4 && Math.hypot(c.cx - semilla.cx, c.cy - semilla.cy) < 20 && c.cy < semilla.cy + 16);
+  return { x0: Math.min(...grupo.map(c => c.x0)), y0: Math.min(...grupo.map(c => c.y0)), x1: Math.max(...grupo.map(c => c.x1)), y1: Math.max(...grupo.map(c => c.y1)), piel };
+}
+
+// El borde de cada dibujo trae un halo gris-lila semitransparente: se pela y se repone un contorno oscuro
+function quitarHalo(buf, w, h) {
+  for (let pasada = 0; pasada < 2; pasada++) {
+    const borrar = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4; if (buf[i + 3] < 20 || !esBorde(buf, w, h, x, y)) continue;
+      const L = lumDe(buf[i], buf[i + 1], buf[i + 2]), mx = Math.max(buf[i], buf[i + 1], buf[i + 2]), mn = Math.min(buf[i], buf[i + 1], buf[i + 2]);
+      if (L > 55 && L < 170 && (mx ? (mx - mn) / mx : 0) < 0.32) borrar.push(i);
+    }
+    for (const i of borrar) buf[i + 3] = 0;
+  }
+}
+function contornoOscuro(buf, w, h) {
+  const agregar = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4; if (buf[i + 3] >= 20) continue;
+    for (const [dx, dy] of VECINOS4) {
+      const qx = x + dx, qy = y + dy; if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
+      const j = (qy * w + qx) * 4; if (buf[j + 3] >= 20 && lumDe(buf[j], buf[j + 1], buf[j + 2]) > 70) { agregar.push(i); break; }
+    }
+  }
+  for (const i of agregar) { buf[i] = COL_CONTORNO[0]; buf[i + 1] = COL_CONTORNO[1]; buf[i + 2] = COL_CONTORNO[2]; buf[i + 3] = 255; }
+}
+async function cuantizar(buf, w, h, colores) {
+  const png = await sharp(buf, { raw: { width: w, height: h, channels: 4 } }).png({ palette: true, colours: colores, dither: 0 }).toBuffer();
+  return sharp(png).ensureAlpha().raw().toBuffer();
+}
+function ampliarNN(buf, w, h, k) {
+  const W = w * k, H = h * k, out = Buffer.alloc(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) buf.copy(out, (y * W + x) * 4, (((y / k) | 0) * w + ((x / k) | 0)) * 4, (((y / k) | 0) * w + ((x / k) | 0)) * 4 + 4);
+  return { buf: out, w: W, h: H };
+}
+function redimensionarNN(buf, w, h, nw, nh) {
+  const out = Buffer.alloc(nw * nh * 4);
+  for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { const sx = Math.min(w - 1, Math.floor((x + 0.5) * w / nw)), sy = Math.min(h - 1, Math.floor((y + 0.5) * h / nh)); buf.copy(out, (y * nw + x) * 4, (sy * w + sx) * 4, (sy * w + sx) * 4 + 4); }
+  return { buf: out, w: nw, h: nh };
+}
+// Pega "src" sobre "dst" (alfa sobre alfa) con la esquina superior izquierda en (ox, oy)
+function pegar(dst, dw, dh, src, sw, sh, ox, oy) {
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+    const dx = ox + x, dy = oy + y; if (dx < 0 || dy < 0 || dx >= dw || dy >= dh) continue;
+    const si = (y * sw + x) * 4, di = (dy * dw + dx) * 4, sa = src[si + 3] / 255; if (!sa) continue;
+    const da = dst[di + 3] / 255, oa = sa + da * (1 - sa);
+    for (let c = 0; c < 3; c++) dst[di + c] = Math.round((src[si + c] * sa + dst[di + c] * da * (1 - sa)) / oa);
+    dst[di + 3] = Math.round(oa * 255);
+  }
+}
+function recortarAtlas(ATL, nombre) {
+  const f = ATL.frames[nombre]; if (!f) throw new Error('El atlas principal no tiene ' + nombre);
+  const out = Buffer.alloc(f.w * f.h * 4);
+  for (let y = 0; y < f.h; y++) ATL.data.copy(out, y * f.w * 4, ((f.y + y) * ATL.info.width + f.x) * 4, ((f.y + y) * ATL.info.width + f.x + f.w) * 4);
+  return { buf: out, w: f.w, h: f.h };
+}
+// Borra la cabeza vieja (piel y pelo oscuro conectados al rostro) para que no asome detrás de la nueva
+function borrarCabezaVieja(buf, w, h, cara, soloPiel) {
+  const x0 = Math.max(0, cara.x0 - 10), x1 = Math.min(w - 1, cara.x1 + 10), y0 = Math.max(0, cara.y0 - 10), y1 = Math.min(h - 1, cara.y1 + 3, cara.y0 + 27); // el mentón queda ~27 px bajo la frente: más abajo está el torso
+  const vis = new Uint8Array(w * h), st = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (cara.piel[y * w + x]) { vis[y * w + x] = 1; st.push(y * w + x); }
+  const cabeza = i => { const r = buf[i], g = buf[i + 1], b = buf[i + 2]; if (buf[i + 3] < 20) return false; if (esPiel(r, g, b)) return true; const [, s] = hsvDe(r, g, b); return !soloPiel && lumDe(r, g, b) < 95 && s < 0.6; };
+  while (st.length) {
+    const p = st.pop(), px = p % w, py = (p / w) | 0;
+    for (const [dx, dy] of VECINOS4) {
+      const qx = px + dx, qy = py + dy; if (qx < x0 || qx > x1 || qy < y0 || qy > y1) continue;
+      const q = qy * w + qx; if (!vis[q] && cabeza(q * 4)) { vis[q] = 1; st.push(q); }
+    }
+  }
+  for (let p = 0; p < w * h; p++) if (vis[p]) buf[p * 4 + 3] = 0;
+  // motas sueltas que quedaron junto a la cabeza (restos del contorno viejo): piezas diminutas y poco saturadas
+  const lab = new Uint8Array(w * h);
+  for (let s = 0; s < w * h; s++) {
+    if (lab[s] || buf[s * 4 + 3] < 20) continue;
+    const pieza = [s]; lab[s] = 1; let sat = 0;
+    for (let k = 0; k < pieza.length && pieza.length < 60; k++) {
+      const p = pieza[k], px = p % w, py = (p / w) | 0, i = p * 4; sat += hsvDe(buf[i], buf[i + 1], buf[i + 2])[1];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const qx = px + dx, qy = py + dy; if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue; const q = qy * w + qx; if (!lab[q] && buf[q * 4 + 3] >= 20) { lab[q] = 1; pieza.push(q); } }
+    }
+    if (pieza.length >= 40) continue; // pieza grande (el kart): se conserva
+    const mx = pieza.reduce((a, p) => a + (p % w), 0) / pieza.length, my = pieza.reduce((a, p) => a + ((p / w) | 0), 0) / pieza.length;
+    if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1 && sat / pieza.length < 0.6) for (const p of pieza) buf[p * 4 + 3] = 0;
+  }
+}
+// Vista de espaldas: el pelo toma la paleta del atlas principal (marrón cálido en vez de negro azulado)
+function repintarPelo(buf, w, h, caja, cfg, esJohn) {
+  const [x0, y0, x1, y1] = caja, [suma, mult] = cfg.ganancia;
+  for (let y = y0; y <= Math.min(h - 1, y1); y++) for (let x = x0; x <= Math.min(w - 1, x1); x++) {
+    const i = (y * w + x) * 4; if (buf[i + 3] < 20) continue;
+    const r = buf[i], g = buf[i + 1], b = buf[i + 2], L = lumDe(r, g, b), [, s] = hsvDe(r, g, b);
+    if (s > 0.55 || L < 16 || L > 120) continue; // dorado, rosa, contorno negro y brillos se dejan
+    if (!esJohn && r - b < 10) continue; // en Yerly solo el pelo (marrón), no la ropa negra
+    let L2 = suma + L * mult;
+    if (esJohn && ((x * 7 + y * 13) % 11 === 0) && y < y0 + (y1 - y0) * 0.5) L2 += 18; // mechones claros arriba
+    const k = L2 < 30 ? 0 : L2 < 44 ? 1 : L2 < 58 ? 2 : L2 < 72 ? 3 : L2 < 92 ? 4 : 5;
+    buf[i] = PELO_RAMPA[k][0]; buf[i + 1] = PELO_RAMPA[k][1]; buf[i + 2] = PELO_RAMPA[k][2];
+  }
+}
+
+async function pilotoKart(nombre, t, ATL) {
+  const [, pj, vista] = nombre.match(/^k_(he|ella)_(.+)$/), cfg = PILOTO[pj];
+  let { w, h } = t, buf = Buffer.from(t.buf);
+  quitarHalo(buf, w, h); contornoOscuro(buf, w, h);
+  buf = await cuantizar(buf, w, h, 48);
+  let cara = null;
+  if (/^atras/.test(vista)) repintarPelo(buf, w, h, cfg.pelo[vista], cfg, pj === 'he');
+  else {
+    cara = cajaCara(buf, w, h); if (!cara) throw new Error('No se encontró el rostro en ' + nombre);
+    if (cfg.borrar) borrarCabezaVieja(buf, w, h, cara, /^(festeja|copa)$/.test(vista)); // con el brazo en alto, solo se borra la piel (el pelo oscuro queda pegado al brazo)
+  }
+  const base = ampliarNN(buf, w, h, ESC_KART);
+  if (!cara) return base;
+  const cab = recortarAtlas(ATL, cfg.pre + (cfg.cara[vista] || 'normal')), s = cfg.esc * ESC_KART;
+  const nueva = redimensionarNN(cab.buf, cab.w, cab.h, Math.round(cab.w * s), Math.round(cab.h * s));
+  const left = Math.round((cara.x0 + cara.x1 + 1) / 2 * ESC_KART - cfg.ancla[0] * s), top = Math.max(0, Math.round((cara.y0 - cfg.arriba) * ESC_KART));
+  const ox = Math.max(0, -left), W = Math.max(base.w + ox, left + ox + nueva.w), H = Math.max(base.h, top + nueva.h);
+  const lienzo = Buffer.alloc(W * H * 4);
+  pegar(lienzo, W, H, base.buf, base.w, base.h, ox, 0);
+  pegar(lienzo, W, H, nueva.buf, nueva.w, nueva.h, left + ox, top);
+  return { buf: lienzo, w: W, h: H };
+}
+
+// Insignia de la carrera (minimapa y tabla de resultados): la cara del personaje sobre un cuadro morado
+function iconoPiloto(nombre, ATL) {
+  const cab = recortarAtlas(ATL, nombre === 'k_ico_he' ? 'cara_el_icono' : 'cara_ella_icono');
+  const N = 144, R = 28, buf = Buffer.alloc(N * N * 4);
+  const dentro = (x, y, m) => { const cx = Math.min(Math.max(x, R), N - 1 - R), cy = Math.min(Math.max(y, R), N - 1 - R); return x >= m && y >= m && x < N - m && y < N - m && Math.hypot(x - cx, y - cy) <= R - m * 0.6; };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (!dentro(x, y, 0)) continue;
+    const i = (y * N + x) * 4, borde = !dentro(x, y, 6), k = y / N;
+    const c = borde ? [226, 200, 255] : [Math.round(124 - 40 * k), Math.round(76 - 30 * k), Math.round(200 - 50 * k)];
+    buf[i] = c[0]; buf[i + 1] = c[1]; buf[i + 2] = c[2]; buf[i + 3] = 255;
+  }
+  const esc = Math.min(116 / cab.w, 116 / cab.h), nw = Math.round(cab.w * esc), nh = Math.round(cab.h * esc);
+  const c2 = redimensionarNN(cab.buf, cab.w, cab.h, nw, nh);
+  pegar(buf, N, N, c2.buf, nw, nh, Math.round((N - nw) / 2), N - 8 - nh);
+  return { buf, w: N, h: N };
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const cargar = async f => sharp(path.join(__dirname, f)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const sheets = { [S1]: await cargar(S1), [S2]: await cargar(S2), [S3]: await cargar(S3) };
+  const carrera = process.argv[2] === 'carrera';
+  const cortes = carrera ? CUTS_CARRERA : CUTS;
+  const sheets = {};
+  for (const f of new Set(cortes.map(c => c[1]))) sheets[f] = await cargar(f);
+
+  // las cabezas de los pilotos salen del atlas principal ya generado
+  const ATL = carrera ? await (async () => {
+    const { data, info } = await sharp(path.join(OUT, 'atlas.png')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    return { data, info, frames: JSON.parse(fs.readFileSync(path.join(OUT, 'atlas.json'), 'utf8')).frames };
+  })() : null;
 
   const regiones = {};
-  for (const [name, file, x, y, w, h, op = {}] of CUTS) {
+  for (const [name, file, x, y, w, h, op = {}] of cortes) {
     let buf = extraer(sheets[file], x, y, w, h);
     if (op.clave === 'casa') claveCasa(buf);
     limpiarAlfa(buf, op.alfaMin || ALFA_HOJA[file]);
     if (op.grisFuera) quitarGrisExterior(buf, w, h);
     if (op.solo || op.clave) soloMayor(buf, w, h);
-    const t = recortarVacio(buf, w, h);
+    let t = recortarVacio(buf, w, h);
+    if (carrera) { // todo el atlas de carrera se guarda ampliado con píxeles nítidos; pilotos e insignias llevan la cara del atlas principal
+      if (/^k_(he|ella)_(?!ico)/.test(name)) t = await pilotoKart(name, t, ATL);
+      else if (name === 'k_ico_he' || name === 'k_ico_ella') t = iconoPiloto(name, ATL);
+      else t = ampliarNN(t.buf, t.w, t.h, ESC_RESTO);
+    }
     const esPersonaje = !!op.g;
     const ax = (esPersonaje && op.anc !== 'c') ? anclaCabeza(t.buf, t.w, t.h) : 0.5;
     // tamaño lógico en el juego
@@ -399,7 +736,7 @@ async function main() {
     if (op.g) gh = t.h * K[op.g];
     else if (op.gh) gh = op.gh;
     else if (op.k) gh = t.h * op.k;
-    else gh = t.h / ATLAS_X;
+    else gh = t.h / (ATLAS_X * (carrera ? (/^k_(he|ella)_|^k_ico_/.test(name) ? ESC_KART : ESC_RESTO) : 1));
     const gw = gh * t.w / t.h;
     // tamaño guardado en el atlas: 2x el tamaño de juego (sin ampliar nunca el original)
     let aw = t.w, ah = t.h;
@@ -412,6 +749,7 @@ async function main() {
     regiones[name] = { buf: png, w: aw, h: ah, gw: +gw.toFixed(1), gh: +gh.toFixed(1), ax: +ax.toFixed(3) };
   }
 
+  const base = carrera ? 'atlas_carrera' : 'atlas', pref = carrera ? 'ATLAS2' : 'ATLAS';
   // Empaquetado por estantes (más alto primero)
   const names = Object.keys(regiones).sort((a, b) => regiones[b].h - regiones[a].h);
   const PAD = 2, MAXW = 1600;
@@ -428,13 +766,13 @@ async function main() {
   await sharp({ create: { width: totalW, height: totalH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite(placed).png().toBuffer()
     // paleta de 256 colores: ~5 veces más liviano y visualmente igual para pixel art
-    .then(b => sharp(b).png({ palette: true, colors: 256, quality: 100, dither: 0.6, effort: 10 }).toFile(path.join(OUT, 'atlas.png')));
+    .then(b => sharp(b).png({ palette: true, colors: 256, quality: 100, dither: carrera ? 0 : 0.6, effort: 10 }).toFile(path.join(OUT, base + '.png')));
 
-  const b64 = 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, 'atlas.png')).toString('base64');
-  fs.writeFileSync(path.join(OUT, 'atlas_data.js'),
-    'window.ATLAS_B64 = "' + b64 + '";\nwindow.ATLAS_FRAMES = ' + JSON.stringify(frames) + ';\n');
-  fs.writeFileSync(path.join(OUT, 'atlas.json'), JSON.stringify({ width: totalW, height: totalH, frames }, null, 1));
+  const b64 = 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, base + '.png')).toString('base64');
+  fs.writeFileSync(path.join(OUT, base + '_data.js'),
+    'window.' + pref + '_B64 = "' + b64 + '";\nwindow.' + pref + '_FRAMES = ' + JSON.stringify(frames) + ';\n');
+  fs.writeFileSync(path.join(OUT, base + '.json'), JSON.stringify({ width: totalW, height: totalH, frames }, null, 1));
   console.log('OK', totalW + 'x' + totalH, '|', names.length, 'sprites |',
-    (fs.statSync(path.join(OUT, 'atlas_data.js')).size / 1048576).toFixed(2), 'MB embebido');
+    (fs.statSync(path.join(OUT, base + '_data.js')).size / 1048576).toFixed(2), 'MB embebido');
 }
 main().catch(e => { console.error(e); process.exit(1); });
