@@ -173,7 +173,7 @@ function dibujarChat(s) {
   ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `bold 16px ${FUENTE}`; ctx.fillText(NOMBRES[otro] + ' 💕', px + 80, py + 58);
   ctx.fillStyle = '#8dff9d'; ctx.beginPath(); ctx.arc(px + 85, py + 72, 4, 0, 7); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = `12px ${FUENTE}`; ctx.fillText('en línea', px + 94, py + 76);
-  ctx.textAlign = 'right'; ctx.fillText(['18:42', '17:15', '21:08'][G.nivelIdx] || '', px + pw - 30, py + 40);
+  ctx.textAlign = 'right'; ctx.fillText(gu.hora || '', px + pw - 30, py + 40);
   ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.beginPath(); ctx.moveTo(px + 20, py + 92); ctx.lineTo(px + pw - 20, py + 92); ctx.stroke();
 
   // mensajes (de abajo hacia arriba)
@@ -240,7 +240,9 @@ function pasoNarracion(slides) {
       sl.imgs.forEach((im, k) => {
         const grande = im.endsWith('grande');
         // los personajes van a 170 px (≈1,75× su alto de juego); el perrito, a la misma escala
-        const h = grande ? 290 : im.startsWith('nota') ? 90 : im === 'corazon' ? 120 : im === 'perro' ? ALTO_PERRO * 1.75 : 170;
+        const monstruo = /^(cangrejo|director|tuba)/.test(im);
+        const h = grande ? 290 : im.startsWith('nota') ? 90 : im === 'corazon' ? 120 : im === 'perro' ? ALTO_PERRO * 1.75
+          : monstruo ? FR[im].gh * (im.startsWith('director') ? 1.6 : 2.2) : 170;
         const x = W / 2 + (k - (n - 1) / 2) * (n > 2 ? 230 : 260);
         let y = 340, rot = 0;
         if (sl.oscuro) { y -= 40 + Math.sin(tt / 200 + k) * 6; rot = Math.sin(tt / 150 + k) * 0.2; }
@@ -317,7 +319,7 @@ function iniciarLlegada() {
   refrescarTactil();
   const p = G.player, n = G.npc, i = G.nivelIdx, gu = GUION[i];
   const lado = p.x < n.x ? -1 : 1;
-  G.ondas = []; G.estrellaT = 0; G.cafeT = 0; G.aviso = null;
+  G.ondas = []; G.L.balas = []; G.estrellaT = 0; G.cafeT = 0; G.aviso = null; p.empuje = 0;
   p.h = PJ[p.tipo].h; p.barridaT = -1000; p.poderT = 0; p.heridoT = 0; p.planeando = false;
   AudioSys.sfxVictoria();
   emitir(n.x, n.y - 100, 'corazon', 10, { h: 18 });
@@ -341,7 +343,7 @@ function iniciarLlegada() {
 }
 
 function eventoCapitulo(i) {
-  const p = G.player, n = G.npc, gu = GUION[i];
+  const p = G.player, n = G.npc, gu = GUION[i], id = NIVELES[i].id;
   const el = p.tipo === 'he' ? p : n, ella = p.tipo === 'ella' ? p : n;
   const notas = ['notita1', 'notita2', 'notita3', 'nota_rosa', 'nota_dorada', 'nota_azul'];
   const cierre = (sig) => [
@@ -349,17 +351,78 @@ function eventoCapitulo(i) {
     pasoResumen(),
     pasoAccion(sig),
   ];
-  if (i === 0) {
+  const siguiente = () => iniciarCapitulo(i + 1);
+  if (id === 'festival') {
+    // ---- Festival: tocan juntos en la tarima y toda la plaza baila ----
+    const colores = ['#ff7fb0', '#ffd36e', '#9ecbff', '#a8ff9e', '#d9a0ff'];
+    return [
+      pasoAnim({
+        dur: 11000,
+        inicio() {
+          AudioSys.atenuar(0); AudioSys.sfxAplausos();
+          this.dur = AudioSys.tocarCancion(G.colec) * 1000;
+          G.focos = true;
+          el.dir = el.x < ella.x ? 1 : -1; ella.dir = -el.dir;
+          this.base = { p: p.y, n: n.y };
+        },
+        paso(t) {
+          // a mitad de la canción dejan los instrumentos y bailan dando saltitos
+          const baila = t > this.dur * 0.55;
+          if (!baila) { setAnim(el, 'tocar'); setAnim(ella, 'cantar'); }
+          else {
+            for (const [a, k] of [[p, 'p'], [n, 'n']]) { setAnim(a, 'festejo'); a.y = this.base[k] - Math.abs(Math.sin(t / 260 + (a === p ? 0 : 1.2))) * 14; }
+          }
+          if (Math.random() < 0.35) emitir(G.camX + azar(0, W), -10, 'circulo', 1, { h: 12, color: colores[Math.floor(Math.random() * 5)], disp: 1.5, vy: 1.5, subir: 0, g: 0.03, dec: 0.006, giro: 0.3 });
+          if (Math.random() < 0.08) emitir((p.x + n.x) / 2 + azar(-60, 60), n.y - 100, ['nota_n1', 'nota_n2', 'nota_n3', 'nota_n5'][Math.floor(Math.random() * 4)], 1, { h: 18, disp: 2, subir: 1.5, g: -0.01, dec: 0.01 });
+          if (t % 900 < PASO) { const x = G.camX + azar(150, W - 150), y = azar(60, 170); ['chispa', 'corazon', 'brillo2'].forEach(s => emitir(x, y, s, 4, { h: 14, disp: 6, vy: 0, subir: 3, g: 0.05, dec: 0.018 })); AudioSys.sfxFuego(); }
+          return t > this.dur + 600;
+        },
+        fin() { p.y = this.base.p; n.y = this.base.n; AudioSys.pararCancion(); AudioSys.atenuar(1); G.focos = false; setAnim(p, 'idle'); setAnim(n, 'idle'); },
+      }),
+      pasoAnim({ dur: 1800, inicio() { AudioSys.sfxAplausos(); setAnim(el, 'festejo'); setAnim(ella, 'festejo'); }, fin() { setAnim(el, 'idle'); setAnim(ella, 'idle'); } }),
+      ...cierre(siguiente),
+    ];
+  }
+  if (id === 'cueva') {
+    // ---- Cueva: Compás da vueltas de alegría alrededor de los dos ----
+    const d = G.perro;
+    return [
+      pasoAnim({
+        dur: 3400,
+        inicio() { d.manual = true; d.oculto = false; this.cx = (p.x + n.x) / 2; this.y = n.y; setAnim(p, 'festejo'); setAnim(n, 'festejo'); AudioSys.sfxLadrido(); },
+        paso(t) {
+          const an = t / 330, ox = d.x;
+          d.x = this.cx + Math.cos(an) * 110; d.y = this.y - Math.abs(Math.sin(t / 110)) * 6;
+          d.mov = Math.abs(d.x - ox); d.dir = d.x > ox ? 1 : -1;
+          if (t % 1100 < PASO) AudioSys.sfxLadrido();
+          if (Math.random() < 0.08) emitir(this.cx + azar(-60, 60), this.y - 110, 'corazon', 1, { h: 14, subir: 1.5 });
+        },
+        fin() { d.manual = false; d.x = this.cx; d.y = this.y; d.hist = []; d.mov = 0; setAnim(p, 'idle'); setAnim(n, 'idle'); },
+      }),
+      pasoAnim({ // un beso al aire, con Compás en medio
+        dur: 1800,
+        inicio() { ella.pose = 'ella_beso'; setAnim(el, 'festejo'); emitir(ella.x, ella.y - 80, 'corazon', 5, { h: 16, vx: ella.dir * 2, subir: 1 }); AudioSys.sfxCorazon(); },
+        fin() { ella.pose = null; setAnim(el, 'idle'); },
+      }),
+      ...cierre(siguiente),
+    ];
+  }
+  if (id === 'parque') {
     // ---- Capítulo 1: serenata, beso al aire y paseo al atardecer ----
     return [
       pasoAnim({
-        dur: 3000,
-        inicio() { setAnim(el, 'tocar'); setAnim(ella, 'cantar'); },
-        paso(t) {
-          if (Math.random() < 0.08) emitir(el.x + el.dir * 26, el.y - 70, notas[Math.floor(Math.random() * 3)], 1, { h: 14, vx: el.dir, disp: 1, subir: 1, g: -0.01, dec: 0.012 });
-          if (t > 1900 && !ella.pose) { ella.pose = 'ella_beso'; setAnim(el, 'festejo'); el.pose = null; emitir(ella.x, ella.y - 80, 'corazon', 4, { h: 16, vx: ella.dir * 2, subir: 1 }); AudioSys.sfxCorazon(); }
+        dur: 6000,
+        inicio() {
+          setAnim(el, 'tocar'); setAnim(ella, 'cantar');
+          AudioSys.atenuar(0.15); // baja la música para que se oiga el saxo
+          this.dur = AudioSys.serenata() * 1000;
         },
-        fin() { ella.pose = null; },
+        paso(t) {
+          if (Math.random() < 0.1) emitir(el.x + el.dir * 26, el.y - 70, notas[Math.floor(Math.random() * 3)], 1, { h: 14, vx: el.dir, disp: 1, subir: 1, g: -0.01, dec: 0.012 });
+          if (t > this.dur && !ella.pose) { ella.pose = 'ella_beso'; setAnim(el, 'festejo'); el.pose = null; emitir(ella.x, ella.y - 80, 'corazon', 4, { h: 16, vx: ella.dir * 2, subir: 1 }); AudioSys.sfxCorazon(); AudioSys.atenuar(1); }
+          return t > this.dur + 1100;
+        },
+        fin() { ella.pose = null; AudioSys.pararCancion(); AudioSys.atenuar(1); },
       }),
       pasoAnim({
         dur: 3200,
@@ -373,10 +436,10 @@ function eventoCapitulo(i) {
         dibujar(t) { if (t > 2200) { ctx.fillStyle = `rgba(20,8,35,${(t - 2200) / 1000})`; ctx.fillRect(0, 0, W, H); } },
         fin() { setAnim(p, 'idle'); setAnim(n, 'idle'); },
       }),
-      ...cierre(() => iniciarCapitulo(1)),
+      ...cierre(siguiente),
     ];
   }
-  if (i === 1) {
+  if (id === 'cafe') {
     // ---- Capítulo 2: el concierto con "nuestra canción" ----
     return [
       pasoAnim({ // cada uno a su sitio en el escenario: uno junto al atril, el otro junto al piano
@@ -416,7 +479,7 @@ function eventoCapitulo(i) {
         paso() { if (Math.random() < 0.15) emitir(G.camX + azar(100, W - 100), azar(80, 300), Math.random() < 0.5 ? 'corazon' : 'chispa', 1, { h: 16 }); },
         fin() { setAnim(el, 'idle'); setAnim(ella, 'idle'); },
       }),
-      ...cierre(() => iniciarCapitulo(2)),
+      ...cierre(siguiente),
     ];
   }
   // ---- Capítulo 3: el regalo, la propuesta y el beso ----
@@ -542,7 +605,7 @@ function pasoResumen() {
         ['corazon', `Corazones al llegar: ${(d.vida / 2).toString().replace('.', ',')} / 3`],
         ['moneda_b', `Monedas: ${d.monedas}`],
         ['notitas', `Notas Desafinadas armonizadas: ${d.armon}`],
-        [COLEC_SPR[G.nivelIdx](0), `${gu.colec.nombre[0].toUpperCase() + gu.colec.nombre.slice(1)}: ${d.colec} / 5`],
+        [colecSpr(G.nivelIdx, 0), `${gu.colec.nombre[0].toUpperCase() + gu.colec.nombre.slice(1)}: ${d.colec} / 5`],
       ];
       if (gu.recuerdo) filas.push([gu.recuerdo.icono, d.recuerdo ? 'Recuerdo encontrado ✓' : 'Recuerdo escondido sin encontrar…']);
       filas.push(['estrella_b', `Bono de reencuentro: +${this.bonus}   ·   Puntos del capítulo: ${d.puntos}`]);
@@ -562,7 +625,7 @@ function pasoResumen() {
       spr('perro', W / 2 + 110, 486 - Math.abs(Math.sin(this.t / 90)) * 3, { h: ALTO_PERRO, centro: true, flip: true });
       if (this.t > 700 && Math.floor(this.t / 400) % 2 === 0) {
         ctx.fillStyle = '#ffd36e'; ctx.font = `bold 18px ${FUENTE}`; ctx.textAlign = 'center';
-        ctx.fillText(G.nivelIdx < 2 ? '▶ Continuar (Espacio / toque)' : '▶ Continuar', W / 2, 526);
+        ctx.fillText(G.nivelIdx < GUION.length - 1 && !modoTactil() ? '▶ Continuar (Espacio / toque)' : '▶ Continuar (toca)', W / 2, 526);
       }
       ctx.restore();
     },
@@ -635,13 +698,14 @@ function reintentar() {
   ocultarPantallas();
   G.vida = 6; G.puntos = Math.max(0, G.puntos - 100);
   reaparecer(G.control);
+  reiniciarJefe();
   setAnim(G.player, 'idle');
   G.invulnT = 1500; G.estado = 'jugando';
   AudioSys.atenuar(1); limpiarPulsos(); refrescarTactil();
 }
 function victoriaFinal() {
   G.estado = 'victoria';
-  $('vicMsg').textContent = `Del parque a la cafetería y hasta el mirador: tres reencuentros, una canción y un hogar para ${NOMBRES.he}, ${NOMBRES.ella} y ${PERRO}.`;
+  $('vicMsg').textContent = `Del parque a la cafetería, del festival a la cueva y hasta el mirador: cinco reencuentros, una canción y un hogar para ${NOMBRES.he}, ${NOMBRES.ella} y ${PERRO}.`;
   $('vicPuntos').textContent = `Puntuación final: ${G.puntos} ★`;
   mostrar('screenVictory');
   refrescarTactil();
@@ -734,6 +798,7 @@ function actualizar() {
   switch (G.estado) {
     case 'jugando': {
       if (tomar('pausa')) { pausar(); break; }
+      actualizarPlataformas();
       actualizarJugador();
       actualizarPoderes();
       actualizarObjetos();
@@ -742,7 +807,7 @@ function actualizar() {
       actualizarParticulas();
       actualizarCamara();
       const m = G.L.meta, p = G.player;
-      if (G.estado === 'jugando' && p.enSuelo && Math.abs(p.x - m.x) < 170 && Math.abs(p.y - m.y) < 140) iniciarLlegada();
+      if (G.estado === 'jugando' && p.enSuelo && p.x > m.x - 170 && Math.abs(p.y - m.y) < 140) iniciarLlegada(); // también si se pasó de largo
       break;
     }
     case 'escena':
@@ -786,10 +851,12 @@ function dibujar() {
   dibujarObjetosNivel(camX);
   const id = G.L.def.id;
   if (id === 'mirador') { ctx.fillStyle = 'rgba(15,15,60,.22)'; ctx.fillRect(-10, -10, W + 20, H + 20); }
-  else if (id === 'parque') { ctx.fillStyle = `rgba(60,10,70,${progresoAtardecer() * 0.18})`; ctx.fillRect(-10, -10, W + 20, H + 20); }
+  else if (id === 'parque' || id === 'festival') { ctx.fillStyle = `rgba(60,10,70,${progresoAtardecer() * 0.16})`; ctx.fillRect(-10, -10, W + 20, H + 20); }
   dibujarItems(camX);
   dibujarPoderes(camX);
+  dibujarJefe(camX);
   dibujarEnemigos(camX);
+  dibujarBalas(camX);
   if (G.focos) dibujarFocos(G.tiempo); // el escenario se oscurece y los focos quedan detrás de la pareja
   const n = G.npc, p = G.player;
   if (!n.oculto) dibujarActor(n, camX);
@@ -802,6 +869,12 @@ function dibujar() {
   dibujarProps(camX);
   dibujarParticulas(camX);
   ctx.restore();
+  if (id === 'cueva') { // penumbra: se ve mejor cerca de quien juega
+    const lx = p.x - camX, ly = p.y - 50;
+    const g = ctx.createRadialGradient(lx, ly, 90, lx, ly, 520);
+    g.addColorStop(0, 'rgba(8,2,20,0)'); g.addColorStop(1, 'rgba(8,2,20,.5)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
   if (!vineta) { vineta = ctx.createRadialGradient(W / 2, H / 2, H * 0.55, W / 2, H / 2, H); vineta.addColorStop(0, 'rgba(0,0,0,0)'); vineta.addColorStop(1, 'rgba(30,5,30,.35)'); }
   ctx.fillStyle = vineta; ctx.fillRect(0, 0, W, H);
   if (G.estado === 'jugando' || G.estado === 'gameover' || G.estado === 'pausa') dibujarHUD();

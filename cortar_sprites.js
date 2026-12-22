@@ -1,5 +1,5 @@
 // Recorte de sprites para "Juntos es mejor".
-// Lee las dos hojas originales (con transparencia), recorta cada sprite con su
+// Lee las tres hojas originales (con transparencia), recorta cada sprite con su
 // nombre correcto, limpia restos de sprites vecinos, normaliza la escala de los
 // personajes y genera:
 //   sprites/atlas.png       atlas empaquetado
@@ -14,6 +14,7 @@ const path = require('path');
 const OUT = path.join(__dirname, 'sprites');
 const S1 = 'Musical Couple Pixel Art Sprite Sheet-1.png';
 const S2 = 'Chibi Music Adventure Sprite Sheet-2.png';
+const S3 = 'sprites/Musical Pixel Art Sprite Atlas.png'; // monstruos, obstáculos y bloques nuevos
 
 // Factor de escala (px de juego por px de la hoja) por grupo de dibujo.
 // Cada fila de las hojas se dibujó a un tamaño distinto; estos factores dejan a
@@ -209,7 +210,82 @@ const CUTS = [
   ['chispa',        S2, 1041, 234, 30, 29, { gh: 14 }],
   ['chispa2',       S2, 984, 391, 24, 22, { gh: 12 }],
   ['humo',          S2, 976, 240, 30, 26, { gh: 14 }],
+
+  // ===================== MONSTRUOS — hoja 3 (atlas musical) =====================
+  // k: alto en el juego = alto recortado × k (mismo k en cada familia: los fotogramas no cambian de tamaño)
+  ['cangrejo1',   S3, 20, 38, 184, 110, { k: 0.4, solo: true }],
+  ['cangrejo2',   S3, 189, 50, 97, 98, { k: 0.4, solo: true }],
+  ['cangrejo3',   S3, 288, 40, 90, 110, { k: 0.4, solo: true }],
+  ['fantasma1',   S3, 406, 36, 162, 118, { k: 0.48, solo: true }],
+  ['fantasma2',   S3, 582, 47, 122, 106, { k: 0.48, solo: true }],
+  ['fantasma3',   S3, 723, 40, 94, 117, { k: 0.48, solo: true }],
+  ['abeja1',      S3, 842, 45, 79, 99, { k: 0.45, solo: true }],
+  ['abeja2',      S3, 927, 62, 102, 95, { k: 0.45, solo: true }],
+  ['murcielago1', S3, 1128, 45, 150, 104, { k: 0.45, solo: true }],
+  ['murcielago2', S3, 1272, 45, 150, 104, { k: 0.45, solo: true }],
+  ['murcielago3', S3, 1429, 88, 69, 52, { gh: 28, solo: true }],
+  ['acordeon1',   S3, 13, 176, 129, 126, { k: 0.47, solo: true }],
+  ['acordeon2',   S3, 150, 185, 136, 117, { k: 0.47, solo: true }],
+  ['acordeon3',   S3, 295, 197, 125, 109, { k: 0.47, solo: true }],
+  ['metronomo1',  S3, 473, 187, 101, 115, { k: 0.5, solo: true }],
+  ['metronomo2',  S3, 584, 186, 86, 113, { k: 0.5, solo: true }],
+  ['metronomo3',  S3, 681, 197, 78, 105, { k: 0.5, solo: true }],
+  ['cactus1',     S3, 797, 184, 102, 122, { k: 0.5 }],
+  ['cactus2',     S3, 913, 190, 124, 117, { k: 0.5 }],
+  ['cactus3',     S3, 1040, 234, 102, 72, { k: 0.5, solo: true }],
+  ['arana1',      S3, 1157, 202, 154, 100, { k: 0.45, solo: true }],
+  ['arana2',      S3, 1321, 185, 102, 119, { k: 0.45, solo: true }],
+  ['arana3',      S3, 1428, 203, 92, 100, { k: 0.45, solo: true }],
+  ['tuba1',       S3, 19, 336, 123, 144, { k: 0.46, solo: true }],
+  ['tuba2',       S3, 147, 334, 103, 149, { k: 0.46, solo: true }],
+  ['tuba3',       S3, 249, 358, 135, 129, { k: 0.46, solo: true }],
+  ['golem1',      S3, 437, 339, 141, 155, { k: 0.5, solo: true }],
+  ['golem2',      S3, 572, 361, 112, 133, { k: 0.5, solo: true }],
+  ['golem3',      S3, 685, 364, 95, 96, { k: 0.5, solo: true }],
+  ['sombra1',     S3, 808, 357, 94, 135, { k: 0.42, solo: true }],
+  ['sombra2',     S3, 904, 376, 89, 112, { k: 0.42, solo: true }],
+  ['director1',   S3, 1093, 328, 201, 167, { k: 0.78, solo: true }],
+  ['director2',   S3, 1294, 346, 116, 148, { k: 0.78, solo: true }],
+  ['director3',   S3, 1412, 355, 111, 132, { k: 0.78 }],
+  ['vinilo1',     S3, 20, 532, 114, 95, { k: 0.5, solo: true }],
+  ['vinilo2',     S3, 142, 541, 96, 84, { k: 0.5, solo: true }],
+  ['vinilo3',     S3, 242, 536, 112, 89, { k: 0.5, solo: true }],
+  // ===================== OBSTÁCULOS Y OBJETOS — hoja 3 =====================
+  ['onda',        S3, 446, 536, 229, 100, { gh: 52 }],
+  ['teclas',      S3, 687, 546, 236, 77, { gh: 32 }],
+  ['tambor1',     S3, 936, 526, 93, 98, { k: 0.45 }],
+  ['tambor2',     S3, 1036, 554, 94, 71, { k: 0.45 }],
+  ['pentagrama',  S3, 11, 660, 210, 105, { gh: 40 }],
+  ['campanas',    S3, 445, 658, 203, 102, { gh: 52 }],
+  ['parlante1',   S3, 690, 663, 94, 119, { k: 0.55, solo: true }],
+  ['parlante2',   S3, 824, 688, 77, 92, { k: 0.55 }],
+  ['reflector',   S3, 1175, 650, 98, 150, { gh: 96, solo: true }],
+  ['portal',      S3, 1392, 650, 112, 146, { gh: 96 }],
+  ['nota_n1',     S3, 20, 792, 51, 61, { gh: 26 }],
+  ['nota_n2',     S3, 88, 792, 54, 62, { gh: 26 }],
+  ['nota_n3',     S3, 162, 792, 50, 63, { gh: 26 }],
+  ['nota_n4',     S3, 232, 792, 53, 69, { gh: 26 }],
+  ['nota_n5',     S3, 304, 792, 53, 66, { gh: 26 }],
+  ['clave1',      S3, 384, 796, 44, 81, { gh: 34 }],
+  ['clave2',      S3, 430, 796, 44, 80, { gh: 34 }],
+  ['clave3',      S3, 476, 796, 42, 78, { gh: 34 }],
+  ['clave4',      S3, 520, 796, 44, 80, { gh: 34 }],
+  ['gema1',       S3, 578, 805, 53, 67, { gh: 28 }],
+  ['gema2',       S3, 643, 805, 58, 66, { gh: 28 }],
+  ['gema3',       S3, 713, 806, 50, 65, { gh: 28 }],
+  ['gema4',       S3, 775, 806, 49, 65, { gh: 28 }],
+  ['gema5',       S3, 835, 806, 47, 65, { gh: 28 }],
+  ['diamante',    S3, 1253, 808, 57, 58, { gh: 28 }],
+  ['brillo1',     S3, 1387, 805, 58, 55, { gh: 22 }],
+  ['brillo2',     S3, 1456, 805, 56, 55, { gh: 22 }],
+  ['espiral',     S3, 262, 890, 130, 120, { gh: 64 }],
+  ['b_pasto_flor', S3, 942, 907, 125, 89, { gh: 40 }],
+  ['b_piedra',    S3, 1164, 910, 87, 86, { gh: 40 }],
+  ['b_lava',      S3, 1253, 909, 83, 87, { gh: 40 }],
+  ['isla',        S3, 1342, 868, 184, 138, { gh: 100 }],
 ];
+// Umbral de transparencia por hoja: la hoja 3 tiene un resplandor semitransparente alrededor de cada dibujo
+const ALFA_HOJA = { [S3]: 110 };
 
 // ---------- utilidades sobre RGBA crudo ----------
 function extraer(sheet, x, y, w, h) {
@@ -306,13 +382,13 @@ function anclaCabeza(buf, w, h) {
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const cargar = async f => sharp(path.join(__dirname, f)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const sheets = { [S1]: await cargar(S1), [S2]: await cargar(S2) };
+  const sheets = { [S1]: await cargar(S1), [S2]: await cargar(S2), [S3]: await cargar(S3) };
 
   const regiones = {};
   for (const [name, file, x, y, w, h, op = {}] of CUTS) {
     let buf = extraer(sheets[file], x, y, w, h);
     if (op.clave === 'casa') claveCasa(buf);
-    limpiarAlfa(buf, op.alfaMin);
+    limpiarAlfa(buf, op.alfaMin || ALFA_HOJA[file]);
     if (op.grisFuera) quitarGrisExterior(buf, w, h);
     if (op.solo || op.clave) soloMayor(buf, w, h);
     const t = recortarVacio(buf, w, h);
@@ -322,6 +398,7 @@ async function main() {
     let gh;
     if (op.g) gh = t.h * K[op.g];
     else if (op.gh) gh = op.gh;
+    else if (op.k) gh = t.h * op.k;
     else gh = t.h / ATLAS_X;
     const gw = gh * t.w / t.h;
     // tamaño guardado en el atlas: 2x el tamaño de juego (sin ampliar nunca el original)

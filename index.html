@@ -12,8 +12,12 @@
 <title>Juntos es mejor — un juego de reencuentros</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { height: 100%; background: #1a1030; overflow: hidden; overscroll-behavior: none; font-family: 'Segoe UI', 'Trebuchet MS', system-ui, sans-serif; }
-  body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+  /* Nada se selecciona ni abre el menú del sistema al dejar el dedo presionado (iPhone / Android) */
+  *, *::before, *::after { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  img, canvas { -webkit-user-drag: none; user-drag: none; }
+  img { pointer-events: none; }
+  html, body { height: 100%; background: #1a1030; overflow: hidden; overscroll-behavior: none; font-family: 'Segoe UI', 'Trebuchet MS', system-ui, sans-serif; touch-action: manipulation; }
+  body { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
   /* fixed + inset 0 = el área realmente visible (100vh en iPhone incluye la zona tapada por la barra de Safari) */
   #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
           padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
@@ -36,32 +40,36 @@
   #btnSaltar.hidden { display: none; }
 
   /* Controles táctiles con los sprites de botones.
-     Su tamaño sigue al alto visible: en un teléfono horizontal (~390 px) quedan compactos */
+     Su tamaño sigue al alto visible: en un teléfono horizontal (~390 px) la cruceta mide ~180 px
+     y cada botón ~94 px, y la zona que responde al toque es aún más grande que el dibujo. */
   #touchControls {
     position: fixed; inset: 0; z-index: 35; pointer-events: none; display: none;
-    --s: clamp(44px, 13.5vh, 76px);      /* botones A y B */
-    --pad: clamp(100px, 29vh, 172px);    /* ancho de la cruceta */
+    --s: clamp(70px, 24vh, 116px);       /* botones A y B */
+    --pad: clamp(160px, 46vh, 250px);    /* ancho de la cruceta */
     /* separación del borde: respeta la muesca y la barra de inicio sin desperdiciar espacio */
-    --ml: max(10px, calc(env(safe-area-inset-left, 0px) - 18px));
-    --mr: max(10px, calc(env(safe-area-inset-right, 0px) - 18px));
-    --mb: max(8px, calc(env(safe-area-inset-bottom, 0px) - 6px));
+    --ml: max(8px, calc(env(safe-area-inset-left, 0px) - 20px));
+    --mr: max(8px, calc(env(safe-area-inset-right, 0px) - 20px));
+    --mb: max(6px, calc(env(safe-area-inset-bottom, 0px) - 8px));
   }
-  @supports (height: 1dvh) { #touchControls { --s: clamp(44px, 13.5dvh, 76px); --pad: clamp(100px, 29dvh, 172px); } }
+  @supports (height: 1dvh) { #touchControls { --s: clamp(70px, 24dvh, 116px); --pad: clamp(160px, 46dvh, 250px); } }
   #touchControls.visible { display: block; }
   .tbtn {
     position: absolute; pointer-events: auto; width: var(--s); height: var(--s);
-    background: center/contain no-repeat; opacity: .72;
-    user-select: none; -webkit-user-select: none; touch-action: none; transition: transform .08s;
+    background: center/contain no-repeat; opacity: .78;
+    touch-action: none; transition: transform .08s;
   }
+  /* zona de toque más amplia que el dibujo: no hace falta atinarle exacto al botón */
+  .tbtn::before { content: ''; position: absolute; inset: calc(var(--s) * -.2); border-radius: 50%; }
   .tbtn.pressed { transform: scale(.9); opacity: 1; filter: brightness(1.25); }
   /* Cruceta: un solo sprite (dpad) con 4 zonas; se puede deslizar el dedo entre ellas */
   #tPad { position: absolute; left: var(--ml); bottom: var(--mb); width: var(--pad); height: calc(var(--pad) * .8125);
           pointer-events: auto; touch-action: none;
-          background: center/contain no-repeat; opacity: .74; user-select: none; -webkit-user-select: none; }
+          background: center/contain no-repeat; opacity: .8; }
+  #tPad::before { content: ''; position: absolute; inset: -18px -24px -12px -14px; }
   #tPad i { position: absolute; border-radius: 28%; transition: background .08s; }
   #tPad i.on { background: radial-gradient(circle, rgba(255,240,200,.55), rgba(255,240,200,0) 72%); }
-  #tJump  { right: var(--mr); bottom: calc(var(--mb) + var(--s) * .72); }
-  #tPower { right: calc(var(--mr) + var(--s) * 1.08); bottom: var(--mb); }
+  #tJump  { right: var(--mr); bottom: calc(var(--mb) + var(--s) * .78); }
+  #tPower { right: calc(var(--mr) + var(--s) * 1.14); bottom: var(--mb); }
 
   /* Aviso para girar el teléfono (solo teléfonos en vertical; el juego queda en espera) */
   #girar {
@@ -193,7 +201,7 @@
     <img id="imgHeCara" class="lado" alt="">
     <img id="imgEllaCara" class="lado" alt="">
     <div class="title">♥ Juntos es mejor ♥</div>
-    <div class="subtitle" id="subtitulo">Tres reencuentros, una canción y un hogar</div>
+    <div class="subtitle" id="subtitulo">Cinco reencuentros, una canción y un hogar</div>
     <div class="choose">¿A quién vas a controlar? (quien no elijas te esperará al final de cada capítulo)</div>
     <div class="chars">
       <div class="card sel" id="cardHe">

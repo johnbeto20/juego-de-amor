@@ -48,7 +48,8 @@ const PROLOGO = [
   { imgs: ['ella_grande'], txt: '{ella} canta y toca el piano en la cafetería Bohemios. Su voz hace que hasta la lluvia baje el volumen.' },
   { imgs: ['he_saxo', 'ella_micro', 'perro'], txt: 'Una tarde, el saxo de {el} y la voz de {ella} se encontraron en la misma melodía. Desde entonces, {perro} —su perrito— no se separa de ellos.' },
   { imgs: ['nota_negra', 'nota_doble', 'nota_negra'], oscuro: true, txt: 'Pero en la ciudad viven las Notas Desafinadas: el ruido, las prisas y los malentendidos que separan a las personas.' },
-  { imgs: ['corazon'], txt: 'Esta es la historia de tres reencuentros… y de por qué, juntos, todo suena mejor.' },
+  { imgs: ['cangrejo1', 'director1', 'tuba1'], oscuro: true, txt: 'Y las dirige el Director Desafinado, que sueña con una ciudad donde nadie vuelva a cantar a dúo.' },
+  { imgs: ['corazon'], txt: 'Esta es la historia de cinco reencuentros… y de por qué, juntos, todo suena mejor.' },
 ];
 
 // ---------- CAPÍTULOS ----------
@@ -56,9 +57,9 @@ const PROLOGO = [
 // reencuentro: diálogo al llegar a la meta
 const GUION = [
   { // ===================== CAPÍTULO 1 =====================
-    titulo: 'Capítulo 1', subtitulo: 'El Parque al Atardecer', lema: 'Primera cita',
-    colec: { nombre: 'flores', icono: 'margarita', icono2: 'flor_fuego' },
-    recuerdo: { icono: 'camara', txt: '📷 Recuerdo guardado: «Nuestra primera foto».' },
+    titulo: 'Capítulo 1', subtitulo: 'El Parque al Atardecer', lema: 'Primera cita', hora: '18:42',
+    colec: { nombre: 'flores', sprites: ['margarita', 'flor_fuego', 'margarita', 'flor_fuego', 'margarita'] },
+    recuerdo: { icono: 'camara', hallazgo: '📷 ¡Encontraste un recuerdo: la cámara de la primera cita!' },
     intro: {
       he: [
         ['ella', 'feliz', '¿Sigue en pie lo del parque? Te espero en el kiosco al atardecer 🌅'],
@@ -97,9 +98,9 @@ const GUION = [
     ],
   },
   { // ===================== CAPÍTULO 2 =====================
-    titulo: 'Capítulo 2', subtitulo: 'La Cafetería Bohemios', lema: 'Tarde de lluvia',
-    colec: { nombre: 'notas de la canción', icono: 'nota_rosa' },
-    recuerdo: { icono: 'vinilo', txt: '💿 Recuerdo guardado: «Nuestra primera canción».' },
+    titulo: 'Capítulo 2', subtitulo: 'La Cafetería Bohemios', lema: 'Tarde de lluvia', hora: '17:15',
+    colec: { nombre: 'notas de la canción', sprites: ['nota_rosa', 'nota_morada', 'nota_dorada', 'nota_azul', 'nota_violeta'] },
+    recuerdo: { icono: 'vinilo', hallazgo: '💿 ¡Encontraste un recuerdo: el vinilo de su primera canción!' },
     intro: {
       he: [
         ['ella', 'enojo', '¡Desastre! Las Notas Desafinadas se colaron al Bohemios y regaron nuestra partitura 😣'],
@@ -138,8 +139,93 @@ const GUION = [
     ],
   },
   { // ===================== CAPÍTULO 3 =====================
-    titulo: 'Capítulo 3', subtitulo: 'Mirador Estrellado', lema: 'Noche romántica',
-    colec: { nombre: 'estrellas fugaces', icono: 'estrella' },
+    titulo: 'Capítulo 3', subtitulo: 'El Festival de la Ciudad', lema: 'Nuestro primer gran escenario', hora: '16:30',
+    colec: { nombre: 'claves de sol', sprites: ['clave1', 'clave2', 'clave3', 'clave4', 'clave1'] },
+    recuerdo: { icono: 'claqueta', hallazgo: '🎬 ¡Encontraste un recuerdo: la claqueta del video del festival!' },
+    intro: {
+      he: [
+        ['ella', 'feliz', '¡Nos eligieron para cerrar el Festival de la Ciudad! 🎉 Después de lo del Bohemios, nos quieren a los dos.'],
+        ['he', 'feliz', '¡No lo puedo creer! Nuestro primer gran escenario 🎷'],
+        ['ella', 'enojo', 'Pero las Notas Desafinadas trajeron refuerzos: cangrejos, tubas, metrónomos… ¡y escondieron las cinco claves de sol del escenario!'],
+        ['he', 'decidido', 'Sin claves no hay concierto. Voy por ellas; tú ve preparando la tarima.'],
+        ['ella', 'picaro', 'Te espero en la tarima principal. No me dejes cantando sola 😉'],
+      ],
+      ella: [
+        ['he', 'feliz', '¡Nos eligieron para cerrar el Festival de la Ciudad! 🎉 Después de lo del Bohemios, nos quieren a los dos.'],
+        ['ella', 'feliz', '¡Nuestro primer gran escenario! Ya estoy temblando de la emoción 🎤'],
+        ['he', 'triste', 'Pero las Notas Desafinadas trajeron refuerzos: cangrejos, tubas, metrónomos… ¡y escondieron las cinco claves de sol!'],
+        ['ella', 'decidido', 'Sin claves no hay concierto. Yo las encuentro; tú afina ese saxo.'],
+        ['he', 'picaro', 'Te espero en la tarima principal. No me dejes tocando solo 😉'],
+      ],
+    },
+    reencuentro: {
+      he: [
+        ['ella', 'amor', '¡Llegaste! Escucha… la gente está coreando nuestros nombres.'],
+        ['he', 'feliz', '¡Traje las {N} claves de sol! El escenario está afinado.', 'todos'],
+        ['he', 'sonrie', 'Traje {n} claves… las demás las ponemos con el corazón.', 'algunos'],
+        ['he', 'timido', 'No encontré las claves… ¿cantamos a capela?', 'ninguno'],
+        ['ella', 'picaro', 'Contigo, hasta a capela suena a festival.'],
+        ['he', 'amor', 'Entonces que empiece el show. ¡Y después bailamos!'],
+      ],
+      ella: [
+        ['he', 'amor', '¡Llegaste! Escucha… la gente está coreando nuestros nombres.'],
+        ['ella', 'feliz', '¡Traje las {N} claves de sol! El escenario está afinado.', 'todos'],
+        ['ella', 'sonrie', 'Traje {n} claves… las demás las ponemos con el corazón.', 'algunos'],
+        ['ella', 'picaro', 'No encontré las claves… ¿improvisamos como en el Bohemios?', 'ninguno'],
+        ['he', 'sonrie', 'Contigo, hasta improvisar suena a festival.'],
+        ['ella', 'amor', 'Entonces que empiece el show. ¡Y después bailamos!'],
+      ],
+    },
+    despues: [
+      ['narr', '', 'Esa noche toda la plaza bailó con su canción. Alguien lo grabó todo… y el video dio vueltas por la ciudad.'],
+      ['narr', '', '🎬 Recuerdo guardado: «El video del festival».', 'recuerdo'],
+    ],
+  },
+  { // ===================== CAPÍTULO 4 =====================
+    titulo: 'Capítulo 4', subtitulo: 'La Cueva del Eco', lema: 'Noche de tormenta', hora: '23:51',
+    colec: { nombre: 'cristales del eco', sprites: ['gema1', 'gema2', 'gema3', 'gema4', 'gema5'] },
+    recuerdo: { icono: 'audifonos', hallazgo: '🎧 ¡Encontraste un recuerdo: los audífonos que compartían en el bus!' },
+    intro: {
+      he: [
+        ['ella', 'triste', '¡{el}! El Director Desafinado se llevó a {perro} a la Cueva del Eco 😢'],
+        ['he', 'enojo', '¿A {perro}? Eso sí que no. ¿Dónde estás?'],
+        ['ella', 'decidido', 'Entré por el otro lado de la cueva. Dicen que el Director lo tiene en su anfiteatro, en el centro.'],
+        ['he', 'decidido', 'Voy en camino. Juntos lo vamos a rescatar 🎷'],
+      ],
+      ella: [
+        ['he', 'triste', '¡{ella}! El Director Desafinado se llevó a {perro} a la Cueva del Eco 😢'],
+        ['ella', 'enojo', '¿A nuestro {perro}? Ese Director no sabe con quién se metió.'],
+        ['he', 'decidido', 'Entré por el otro lado de la cueva. Dicen que lo tiene en su anfiteatro, en el centro.'],
+        ['ella', 'decidido', 'Voy para allá. Que vaya guardando la batuta 🎤'],
+      ],
+    },
+    reencuentro: {
+      he: [
+        ['ella', 'amor', '¡Lo lograste! {perro} está a salvo… ¡y tú también!'],
+        ['he', 'feliz', 'Y traje los {N} cristales del eco. Ahora la cueva solo repite canciones bonitas.', 'todos'],
+        ['he', 'sonrie', 'Traje {n} cristales del eco. Ahora la cueva repite canciones bonitas.', 'algunos'],
+        ['he', 'sonrie', 'No traje cristales, pero el eco ya repite nuestra canción.', 'ninguno'],
+        ['ella', 'timido', 'Cuando te vi enfrentar al Director… supe que contigo no le tengo miedo a nada.'],
+        ['he', 'amor', 'Somos un buen equipo. Los tres.'],
+      ],
+      ella: [
+        ['he', 'amor', '¡Lo lograste! {perro} está a salvo… ¡y tú también!'],
+        ['ella', 'feliz', 'Y traje los {N} cristales del eco. Ahora la cueva solo repite canciones bonitas.', 'todos'],
+        ['ella', 'sonrie', 'Traje {n} cristales del eco. Ahora la cueva repite canciones bonitas.', 'algunos'],
+        ['ella', 'sonrie', 'No traje cristales, pero el eco ya repite nuestra canción.', 'ninguno'],
+        ['he', 'timido', 'Cuando te vi enfrentar al Director… supe que contigo no le tengo miedo a nada.'],
+        ['ella', 'amor', 'Somos un buen equipo. Los tres.'],
+      ],
+    },
+    despues: [
+      ['narr', '', '{perro} no dejó de mover la cola en todo el camino de regreso.'],
+      ['narr', '', 'Afuera la tormenta se fue, y el cielo quedó limpio… listo para una noche de estrellas.'],
+      ['narr', '', '🎧 Recuerdo guardado: «Los audífonos compartidos».', 'recuerdo'],
+    ],
+  },
+  { // ===================== CAPÍTULO 5 =====================
+    titulo: 'Capítulo 5', subtitulo: 'Mirador Estrellado', lema: 'Noche romántica', hora: '21:08',
+    colec: { nombre: 'estrellas fugaces', sprites: ['estrella', 'estrella', 'estrella', 'estrella', 'estrella'] },
     recuerdo: null,
     intro: {
       he: [

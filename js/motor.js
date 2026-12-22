@@ -158,6 +158,9 @@ const TEMAS = {
   menu:    { bpm: 70, estilo: 'suave',   acordes: [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]] },
   parque:  { bpm: 88, estilo: 'arpegio', acordes: [[60, 64, 67, 72], [55, 59, 62, 67], [57, 60, 64, 69], [53, 57, 60, 65]] },
   cafe:    { bpm: 96, estilo: 'jazz', swing: true, acordes: [[62, 65, 69, 72], [55, 59, 62, 65], [60, 64, 67, 71], [57, 61, 64, 67]] },
+  festival: { bpm: 116, estilo: 'arpegio', acordes: [[60, 64, 67, 72], [55, 59, 62, 67], [57, 60, 64, 69], [53, 57, 60, 65]] },
+  cueva:   { bpm: 58, estilo: 'celesta', acordes: [[57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67], [52, 56, 59, 64]] },
+  jefe:    { bpm: 138, estilo: 'jefe', acordes: [[45, 48, 52], [41, 45, 48], [43, 47, 50], [40, 44, 47]] },
   mirador: { bpm: 64, estilo: 'celesta', acordes: [[53, 57, 60, 64], [57, 60, 64, 67], [50, 53, 57, 60], [58, 62, 65, 69]] },
   final:   { bpm: 74, estilo: 'arpegio', acordes: [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]] },
 };
@@ -281,6 +284,21 @@ const AudioSys = {
   sfxGameOver() { [67, 64, 60, 55].forEach((m, i) => this.nota(nf(m), 0.4, 'triangle', 0.14, null, i * 0.22)); },
   sfxAplausos() { for (let i = 0; i < 40; i++) this.ruido(0.05, azar(0.03, 0.08), azar(1500, 4000), 'bandpass', azar(0, 2.2)); },
   sfxFuego() { this.ruido(0.5, 0.12, 600); this.nota(azar(600, 1200), 0.4, 'sine', 0.05, null, 0.05, 300); },
+  // ---- monstruos y obstáculos nuevos ----
+  sfxTambor() { this.nota(110, 0.3, 'sine', 0.4, null, 0, 55); this.ruido(0.18, 0.14, 300); this.nota(660, 0.12, 'square', 0.03, null, 0.02, 990); },
+  sfxPlatillo() { this.ruido(0.45, 0.05, 7000, 'highpass'); this.ruido(0.3, 0.04, 4000, 'bandpass', 0.04); },
+  sfxTic(fuerte) { this.nota(fuerte ? 1760 : 1320, 0.04, 'square', 0.025); },
+  sfxAcordeon() { [57, 60, 64].forEach(m => { this.nota(nf(m), 0.7, 'sawtooth', 0.025); this.nota(nf(m) * 1.01, 0.7, 'sawtooth', 0.02); }); this.ruido(0.6, 0.04, 900, 'bandpass'); },
+  sfxMaracas() { [0, 0.12, 0.24].forEach(w => this.ruido(0.06, 0.06, 6000, 'highpass', w)); },
+  sfxTuba() { this.saxo(nf(36), 0.45, 0, 0.12); this.nota(nf(36), 0.4, 'square', 0.04); },
+  sfxMurcielago() { this.nota(2400, 0.08, 'sine', 0.04, null, 0, 1800); this.nota(2600, 0.08, 'sine', 0.03, null, 0.1, 2000); },
+  sfxGolpeDuro() { this.nota(160, 0.18, 'square', 0.08, null, 0, 80); [72, 76].forEach((m, i) => this.nota(nf(m), 0.12, 'triangle', 0.06, null, i * 0.05)); },
+  sfxTeclaCruje() { this.nota(nf(84), 0.15, 'triangle', 0.08); this.nota(nf(83), 0.25, 'triangle', 0.06, null, 0.08); },
+  sfxLava() { this.ruido(0.35, 0.14, 500); this.nota(300, 0.3, 'sawtooth', 0.05, null, 0, 900); },
+  sfxPortal() { [60, 67, 72, 79, 84].forEach((m, i) => this.nota(nf(m), 0.3, 'sine', 0.08, null, i * 0.04, nf(m) * 1.5)); },
+  sfxRisa() { [0, 0.15, 0.3, 0.45].forEach((w, i) => this.nota(nf(62 - i), 0.12, 'sawtooth', 0.06, null, w, nf(58 - i))); },
+  sfxBatuta() { this.nota(1600, 0.18, 'sine', 0.06, null, 0, 400); this.ruido(0.15, 0.05, 3000, 'bandpass'); },
+  sfxGolpeJefe() { this.nota(90, 0.4, 'sine', 0.35, null, 0, 45); [76, 72, 67].forEach((m, i) => this.nota(nf(m), 0.18, 'square', 0.05, null, i * 0.07)); },
   // Toca "nuestra canción": las frases con nota recuperada suenan completas (saxo + piano)
   tocarCancion(recuperadas) {
     if (!this.ctx) return 7;
@@ -297,6 +315,19 @@ const AudioSys = {
       });
     });
     return CANCION.length * d * 4;
+  },
+  // Serenata del capítulo 1: el saxo toca el comienzo de "nuestra canción"
+  serenata() {
+    if (!this.ctx) return 3;
+    this.pararCancion();
+    const sal = this.cancion = this.ctx.createGain(); sal.connect(this.sfx);
+    const d = 0.4;
+    [0, 1].forEach(fi => {
+      const base = fi * d * 4;
+      ACORDES_CANCION[fi].forEach(m => this.piano(nf(m), d * 4, base, 0.045, sal));
+      CANCION[fi].forEach((m, ni) => this.saxo(nf(m - 12), d * (ni === 3 && fi === 1 ? 1.6 : 0.95), base + ni * d, 0.11, sal));
+    });
+    return 2 * d * 4 + 0.3;
   },
   pararCancion() {
     const g = this.cancion; if (!g) return;
@@ -330,6 +361,11 @@ const AudioSys = {
         if (b === 3 || b === 6) ch.forEach(m => this.piano(nf(m), corchea * 1.3, w, 0.035, M));
         if (b % 2 === 0) this.ruido(0.06, 0.012, 4500, 'highpass', w, M);
         if (s % 32 === 28) [0, 1, 2].forEach(i => this.saxo(nf(ch[i] + 12), corchea * 0.9, w + i * corchea, 0.035, M));
+      } else if (tm.estilo === 'jefe') { // bajo insistente, acordes cortados y la "risa" del Director
+        this.nota(nf(ch[0] - 12 + (b % 2 ? 12 : 0)), corchea * 0.8, 'square', 0.07, M, w);
+        if (b === 0 || b === 3 || b === 6) ch.forEach(m => this.nota(nf(m + 12), corchea * 0.5, 'sawtooth', 0.025, M, w));
+        if (b % 2 === 0) this.ruido(0.05, b % 4 === 0 ? 0.08 : 0.03, b % 4 === 0 ? 180 : 5000, b % 4 === 0 ? 'lowpass' : 'highpass', w, M);
+        if (s % 32 === 24) [0, 1, 2, 1].forEach((k, i) => this.nota(nf(ch[k] + 24), corchea * 0.7, 'triangle', 0.04, M, w + i * corchea * 0.5));
       } else if (tm.estilo === 'celesta') {
         if (b === 0) ch.forEach(m => this.nota(nf(m), corchea * 8.5, 'sine', 0.03, M, w));
         if (b === 0 || b === 3 || b === 5) {
@@ -424,6 +460,22 @@ enlazarBoton('tPower', 'KeyE');
 cv.addEventListener('pointerdown', () => { pulsos.avanzar = true; });
 // evita que el navegador desplace o haga zoom mientras se juega; las pantallas (menú, pausa…) sí se pueden desplazar
 document.getElementById('wrap').addEventListener('touchmove', e => { if (!e.target.closest('.screen')) e.preventDefault(); }, { passive: false });
+
+/* Dejar el dedo presionado NO debe seleccionar texto, abrir el menú de "guardar imagen"
+   ni arrastrar los dibujos (pasa sobre todo en iPhone y Android al mantener un botón). */
+for (const ev of ['contextmenu', 'selectstart', 'dragstart']) document.addEventListener(ev, e => e.preventDefault());
+// en iOS, el pellizco y el doble toque hacen zoom aunque el viewport lo prohíba
+for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+// los controles táctiles nunca dejan pasar el toque al navegador (lupa, selección, desplazamiento)
+document.getElementById('touchControls').addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+// si algo quedó seleccionado (p. ej. tras un toque largo), se limpia
+document.addEventListener('selectionchange', () => { const s = window.getSelection && window.getSelection(); if (s && s.rangeCount && !s.isCollapsed) s.removeAllRanges(); });
+
+// Vibración corta al recibir daño (solo teléfonos que la permiten)
+function vibrar(ms) {
+  if (!esTactil || !navigator.vibrate) return;
+  try { navigator.vibrate(ms); } catch (e) { /* sin vibración */ }
+}
 
 /* =====================================================================
    PARTÍCULAS (coordenadas de mundo; "pantalla: true" para fijas)

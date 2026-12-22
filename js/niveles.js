@@ -157,7 +157,7 @@ const NIVELES = [
       { t: 'suelo', x: 2040, y: 480, min: 2005, max: 2090 },
       { t: 'vuela', x: 2790, y: 250, min: 2700, max: 2880, amp: 22 },
       { t: 'vuela', x: 2960, y: 185, min: 2900, max: 3040, amp: 18 },
-      { t: 'suelo', x: 3650, y: 480, min: 3560, max: 3820 },
+      { t: 'vinilo', x: 3650, y: 480, min: 3560, max: 3820 }, // un disco rodante: ¡estamos en un café con vinilos!
       { t: 'vuela', x: 3950, y: 330, min: 3860, max: 4080, amp: 30 },
       { t: 'suelo', x: 4370, y: 400, min: 4300, max: 4450 },
     ],
@@ -201,7 +201,191 @@ const NIVELES = [
   },
 
   // =====================================================================
-  // CAPÍTULO 3 — MIRADOR ESTRELLADO (noche romántica, subida a la cima)
+  // CAPÍTULO 3 — EL FESTIVAL DE LA CIUDAD (del atardecer a la noche)
+  // Nuevos: cangrejos, metrónomo, tuba, acordeón, vinilo, cactus y abejas;
+  // tambores, teclas que se hunden, pentagramas móviles, ondas y parlantes.
+  // =====================================================================
+  {
+    id: 'festival', tema: 'festival', ancho: 5200,
+    spawn: { x: 100, y: 480 },
+    meta: { x: 5000, y: 400 },
+    plataformas: [
+      { x: 0, y: 480, w: 980, h: 60, t: 'suelo' },
+      { x: 430, y: 395, w: 160, h: 22, t: 'pasto' },
+      { x: 1100, y: 480, w: 800, h: 60, t: 'suelo' },
+      { x: 1330, y: 215, w: 160, h: 22, t: 'pasto' }, // se llega con el tambor
+      // teclas que se hunden sobre el hueco 1900–2420
+      { x: 1975, y: 440, w: 100, h: 16, t: 'teclas' },
+      { x: 2130, y: 415, w: 100, h: 16, t: 'teclas' },
+      { x: 2285, y: 440, w: 100, h: 16, t: 'teclas' },
+      { x: 2420, y: 480, w: 880, h: 60, t: 'suelo' },
+      { x: 2990, y: 420, w: 110, h: 18, t: 'pentagrama', mov: { dx: 0, dy: -170, ms: 3600 } }, // elevador
+      { x: 3130, y: 240, w: 150, h: 22, t: 'pasto' },
+      // hueco 3300–3700: un pentagrama lleva de un lado al otro
+      { x: 3330, y: 440, w: 110, h: 18, t: 'pentagrama', mov: { dx: 240, dy: 0, ms: 3800 } },
+      { x: 3700, y: 480, w: 1500, h: 60, t: 'suelo' },
+      { x: 4420, y: 215, w: 150, h: 22, t: 'pasto' }, // se llega con el segundo tambor
+      { x: 4760, y: 400, w: 440, h: 80, t: 'escenario' },
+    ],
+    sorpresas: [
+      { x: 2680, y: 340, c: 'corazon' },
+      { x: 2720, y: 340, c: 'moneda' },
+    ],
+    rebotes: [
+      { x: 1270, y: 480, t: 'tambor' },
+      { x: 4370, y: 480, t: 'tambor' },
+    ],
+    trampas: [
+      { x: 2590, y: 480, w: 64, t: 'onda', fase: 0 },
+      { x: 3240, y: 480, w: 40, t: 'parlante', dir: -1, fase: 0 }, // empuja hacia la izquierda, lejos del hueco
+      { x: 3950, y: 480, w: 64, t: 'onda', fase: 1300 },
+    ],
+    enemigos: [
+      { t: 'cangrejo', x: 760, y: 480, min: 640, max: 940 },
+      { t: 'metronomo', x: 1650, y: 480, min: 1560, max: 1800 },
+      { t: 'tuba', x: 2880, y: 480 },
+      { t: 'vinilo', x: 3850, y: 480, min: 3760, max: 3920 },
+      { t: 'acordeon', x: 4120, y: 480, min: 4060, max: 4180 },
+      { t: 'cactus', x: 4260, y: 480, min: 4210, max: 4300 },
+      { t: 'abeja', x: 4620, y: 350, min: 4580, max: 4720, amp: 18 },
+      { t: 'cangrejo', x: 4650, y: 480, min: 4590, max: 4740 },
+    ],
+    items: [
+      ...filaMonedas(200, 445, 5),
+      ['colec', 510, 360, 0],
+      ...arcoMonedas(960, 430, 4, 160, 50),
+      ['moneda', 1270, 380], ['moneda', 1270, 330], ['moneda', 1270, 280],
+      ['colec', 1410, 180, 1], ['moneda', 1360, 185], ['moneda', 1460, 185],
+      ['corazon', 1680, 380],
+      ['moneda', 2025, 405], ['moneda', 2180, 380], ['moneda', 2335, 405],
+      ...filaMonedas(2460, 445, 3, 36),
+      ...filaMonedas(3000, 380, 2, 45),
+      ['colec', 3205, 205, 2], ['moneda', 3160, 210], ['moneda', 3250, 210],
+      ...arcoMonedas(3330, 400, 5, 340, 50),
+      ['estrella', 3520, 340],
+      ['colec', 4000, 380, 3],
+      ['recuerdo', 4495, 180],
+      ['colec', 4700, 430, 4],
+      ...filaMonedas(4800, 370, 4, 36),
+    ],
+    banderas: [{ x: 1150, y: 480 }, { x: 2470, y: 480 }, { x: 3750, y: 480 }, { x: 4560, y: 480 }],
+    reja: null,
+    avisos: [
+      { x: 140, txt: '🎪 ¡El Festival de la Ciudad! Recupera las 5 claves de sol 🎼 del escenario.' },
+      { x: 560, txt: '🦀 Los Cangrejos de Platillos corren rápido: salta sobre ellos.' },
+      { x: 1160, txt: '🥁 ¡Un tambor! Cae sobre él para salir volando.' },
+      { x: 1470, he: '⏱ ¡Un Metrónomo! Su aguja pincha: no lo pises. Armonízalo con el saxo (E) o barriéndote (↓).', ella: '⏱ ¡Un Metrónomo! Su aguja pincha: no lo pises. Armonízalo con tu acorde (E) o sáltalo.' },
+      { x: 1860, txt: '🎹 Teclas que se hunden: ¡no te quedes quieto sobre ellas!' },
+      { x: 2480, he: '〰 Ondas de sonido: espera a que se apaguen… o silencíalas con el saxo (E).', ella: '〰 Ondas de sonido: espera a que se apaguen o pásalas por encima con tus teclas (E).' },
+      { x: 2760, txt: '🎺 La Tuba Babosa dispara notas: esquívalas, o deshazlas con tu poder (E).' },
+      { x: 2950, txt: '🎼 ¡Un pentagrama flotante! Súbete: te lleva a lo alto.' },
+      { x: 3140, he: '🔊 El parlante empuja fuerte. Silencíalo con el saxo (E) o espera a que pare para saltar.', ella: '🔊 El parlante empuja fuerte: espera a que pare para saltar al pentagrama.' },
+      { x: 4040, txt: '🪗 El Acordeón Gruñón sopla ráfagas. ¡Salta sobre él entre soplido y soplido!' },
+      { x: 4600, txt: '¡La tarima principal! El público ya está esperando 🎤' },
+    ],
+    decor: [
+      ['banderines', 0, 150, 960], ['puesto', 300, 480, 'cafe'], ['globos', 620, 480], ['farol', 880, 480],
+      ['arbol', 1160, 480, 150], ['reflector', 1520, 480, 80], ['banderines', 1100, 130, 800], ['farol', 1860, 480],
+      ['campanas', 2200, 130, 52], ['banderines', 2420, 150, 880], ['puesto', 2520, 480, 'coctel'], ['globos', 2790, 480],
+      ['arbol', 3050, 480, 140], ['globos', 3290, 480], ['banderines', 3700, 140, 900], ['farol', 3720, 480], ['puesto', 4170, 480, 'cafe'],
+      ['reflector', 4560, 480, 80], ['banderines', 4600, 130, 600], ['pantalla', 4980, 400], ['reflector', 4790, 400, 70],
+      ['bafle', 4800, 400, 64], ['atril', 4930, 400, 60], ['microfono', 5080, 400, 62], ['piano', 5160, 400, 60], ['reflector', 5180, 400, 70],
+    ],
+  },
+
+  // =====================================================================
+  // CAPÍTULO 4 — LA CUEVA DEL ECO (rescate de Compás y el Director Desafinado)
+  // Nuevos: fantasmas, murciélagos, arañas, sombras y el gólem; lava, islas,
+  // una isla que se mueve, portales y la pelea con el jefe.
+  // =====================================================================
+  {
+    id: 'cueva', tema: 'cueva', ancho: 5600,
+    spawn: { x: 100, y: 480 },
+    meta: { x: 5400, y: 480 },
+    plataformas: [
+      { x: 0, y: 480, w: 900, h: 60, t: 'piedra' },
+      { x: 380, y: 420, w: 80, h: 60, t: 'piedra' },
+      { x: 900, y: 500, w: 140, h: 40, t: 'lava' },
+      { x: 1040, y: 480, w: 760, h: 60, t: 'piedra' },
+      { x: 1180, y: 385, w: 130, h: 30, t: 'isla' }, // 95 px sobre el suelo: alcanzable por los dos
+      { x: 1460, y: 400, w: 120, h: 80, t: 'piedra' },
+      // lago de lava con islas (una se mueve)
+      { x: 1800, y: 505, w: 900, h: 35, t: 'lava' },
+      { x: 1870, y: 420, w: 110, h: 30, t: 'isla' },
+      { x: 2040, y: 360, w: 110, h: 30, t: 'isla' },
+      { x: 2210, y: 400, w: 110, h: 30, t: 'isla', mov: { dx: 190, dy: 0, ms: 3800 } },
+      { x: 2560, y: 420, w: 110, h: 30, t: 'isla' },
+      { x: 2700, y: 480, w: 1250, h: 60, t: 'piedra' },
+      { x: 3420, y: 170, w: 220, h: 30, t: 'piedra' }, // cornisa secreta: se llega por el portal
+      { x: 3950, y: 492, w: 80, h: 48, t: 'lava' },
+      { x: 4030, y: 480, w: 1570, h: 60, t: 'piedra' },
+      // anfiteatro del Director
+      { x: 4590, y: 360, w: 100, h: 30, t: 'isla' },
+      { x: 4900, y: 360, w: 100, h: 30, t: 'isla' },
+    ],
+    sorpresas: [
+      { x: 1100, y: 340, c: 'moneda' },
+      { x: 2900, y: 340, c: 'corazon' },
+    ],
+    rebotes: [],
+    trampas: [],
+    enemigos: [
+      { t: 'fantasma', x: 680, y: 385, min: 520, max: 860, amp: 22 },
+      { t: 'arana', x: 1400, y: 480, top: 60 },
+      { t: 'sombra', x: 1680, y: 480, min: 1600, max: 1780 },
+      { t: 'murcielago', x: 2790, y: 480, top: 110 },
+      { t: 'golem', x: 3000, y: 480, min: 2850, max: 3250 },
+      { t: 'murcielago', x: 3560, y: 480, top: 96 },
+      { t: 'arana', x: 3780, y: 480, top: 60 },
+      { t: 'fantasma', x: 4150, y: 390, min: 4060, max: 4300, amp: 22 },
+      { t: 'sombra', x: 4250, y: 480, min: 4100, max: 4340 },
+    ],
+    items: [
+      ...filaMonedas(180, 445, 4),
+      ['colec', 420, 380, 0],
+      ...arcoMonedas(880, 430, 4, 180, 60),
+      ['corazon', 1130, 440],
+      ['colec', 1245, 345, 1], ['moneda', 1200, 350], ['moneda', 1290, 350],
+      ['diamante', 1520, 360],
+      ...filaMonedas(1890, 385, 3, 35), ['colec', 2095, 320, 2], ...filaMonedas(2230, 365, 3, 35), ...filaMonedas(2580, 385, 3, 35),
+      ['corazon', 2760, 440], ['estrella', 2800, 400],
+      ['diamante', 3100, 310],
+      ['recuerdo', 3470, 135], ['colec', 3545, 135, 3], ['diamante', 3500, 100],
+      ...filaMonedas(3640, 445, 3, 40),
+      ['colec', 3990, 400, 4],
+      ['corazon', 4380, 440],
+    ],
+    banderas: [{ x: 1080, y: 480 }, { x: 2740, y: 480 }, { x: 3640, y: 480 }, { x: 4340, y: 480 }],
+    portales: [
+      { x: 3330, y: 480, dest: 1 },
+      { x: 3600, y: 170, dest: 0 },
+    ],
+    // anfiteatro: entre x0 y x1; la reja de salida se abre al vencerlo
+    jefe: { x0: 4440, x1: 5150, suelo: 480, jaula: { x: 5040, y: 150 } },
+    reja: null,
+    avisos: [
+      { x: 140, txt: '🦇 La Cueva del Eco… ¡Compás debe estar aquí! Recoge los 5 cristales del eco 💎' },
+      { x: 470, txt: '👻 Los fantasmas se desvanecen: mientras son transparentes no hacen daño… ni se pueden pisar.' },
+      { x: 820, txt: '🔥 ¡Lava! Si caes en ella te quemas y sales disparado hacia arriba.' },
+      { x: 1300, txt: '🕷 Las Arañas Violinistas bajan del techo: pasa cuando estén arriba.' },
+      { x: 1600, txt: '🌑 Las Sombras saltan hacia ti. ¡Písalas!' },
+      { x: 1770, txt: 'Un lago de lava: salta de isla en isla. Una de ellas se mueve…' },
+      { x: 2790, txt: '🪨 El Gólem de Xilófono es duro: necesita dos golpes.' },
+      { x: 3230, txt: '🌀 ¡Un portal del eco! Entra para aparecer en otro lugar… ¿qué habrá allá arriba?' },
+      { x: 4230, txt: 'Se oye una risa desafinada al fondo… ¡prepárate! 🎭' },
+    ],
+    decor: [
+      ['antorcha', 60, 480], ['estalagmita', 250, 480, 60], ['cristal', 560, 480, 30], ['estalagmita', 800, 480, 44],
+      ['antorcha', 1100, 480], ['cristal', 1350, 480, 26], ['estalagmita', 1700, 480, 70], ['cristal', 2740, 480, 34],
+      ['antorcha', 2790, 480], ['estalagmita', 3260, 480, 52], ['cristal', 3440, 170, 26], ['antorcha', 3680, 480],
+      ['cristal', 3900, 480, 28], ['estalagmita', 4120, 480, 64], ['antorcha', 4380, 480],
+      ['antorcha', 4470, 480], ['antorcha', 5120, 480], ['cristal', 5260, 480, 34],
+      ['antorcha', 5480, 480], ['estalagmita', 5560, 480, 70],
+    ],
+  },
+
+  // =====================================================================
+  // CAPÍTULO 5 — MIRADOR ESTRELLADO (noche romántica, subida a la cima)
   // =====================================================================
   {
     id: 'mirador', tema: 'mirador', ancho: 4800,
@@ -241,7 +425,7 @@ const NIVELES = [
       { x: 3980, y: 240, w: 60, t: 'estatica' },
     ],
     enemigos: [
-      { t: 'vuela', x: 530, y: 370, min: 470, max: 600, amp: 28 },
+      { t: 'abeja', x: 530, y: 370, min: 470, max: 600, amp: 28 },
       { t: 'vuela', x: 900, y: 285, min: 820, max: 960, amp: 22 },
       { t: 'suelo', x: 1350, y: 420, min: 1260, max: 1480 },
       { t: 'vuela', x: 1690, y: 300, min: 1620, max: 1760, amp: 28 },
@@ -251,7 +435,7 @@ const NIVELES = [
       { t: 'suelo', x: 3220, y: 300, min: 3160, max: 3290 },
       { t: 'vuela', x: 3500, y: 200, min: 3440, max: 3620, amp: 28 },
       { t: 'suelo', x: 3880, y: 240, min: 3780, max: 3960 },
-      { t: 'vuela', x: 4100, y: 150, min: 4020, max: 4180, amp: 22 },
+      { t: 'murcielago', x: 4110, y: 240, top: 30 }, // sobre tierra firme: se lanza en picada al pasar
     ],
     items: [
       ...filaMonedas(180, 445, 4),
