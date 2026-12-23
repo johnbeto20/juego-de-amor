@@ -586,9 +586,9 @@ function tocarObjeto(r, o) {
   if (r.estrellaT > 0) { o.activo = false; o.reapT = c.reloj + 9000; if (r.esYo) { chispa(RW / 2 + azar(-40, 40), RH - 100, '#ffe36e', 8, { disp: 7, subir: 4 }); AudioSys.sfxGolpeDuro(); } return; }
   if (r.invT > 0) return;
   o.activo = false; o.reapT = c.reloj + 6500;
-  golpear(r, o.giro || o.monstruo ? 'giro' : 'choque');
+  golpearKart(r, o.giro || o.monstruo ? 'giro' : 'choque');
 }
-function golpear(r, tipo) {
+function golpearKart(r, tipo) {
   const c = C;
   if (r.escudo) { r.escudo = false; r.invT = 700; if (r.esYo) { AudioSys.sfxEscudoKart(); avisar('¡El escudo te salvó!', 1400); c.flash = 300; c.flashCol = '120,200,255'; } return; }
   if (r.invT > 0 || r.estrellaT > 0) return;
@@ -626,7 +626,7 @@ function actualizarProyectiles() {
     if (p.blanco) p.x += clamp((p.blanco.x - p.x) * 0.08, -0.04, 0.04);
     for (const k of c.corredores) {
       if (k === p.dueno || p.vida <= 0) continue;
-      if (Math.abs(k.dist - p.dist) < 420 && Math.abs(k.x - p.x) < 0.32) { p.vida = 0; golpear(k, 'giro'); if (k.esYo) avisar('¡Te dieron con un micrófono!', 1400); }
+      if (Math.abs(k.dist - p.dist) < 420 && Math.abs(k.x - p.x) < 0.32) { p.vida = 0; golpearKart(k, 'giro'); if (k.esYo) avisar('¡Te dieron con un micrófono!', 1400); }
     }
   }
   c.proyectiles = c.proyectiles.filter(p => p.vida > 0);
@@ -634,7 +634,7 @@ function actualizarProyectiles() {
     d.vida -= PASO; d.edad += PASO;
     for (const k of c.corredores) {
       if (d.vida <= 0 || (k.esYo && d.edad < 1500) || k.hopY > 7) continue;
-      if (Math.abs(delta(k.dist - d.dist)) < 260 && Math.abs(k.x - d.x) < 0.24) { d.vida = 0; golpear(k, 'giro'); }
+      if (Math.abs(delta(k.dist - d.dist)) < 260 && Math.abs(k.x - d.x) < 0.24) { d.vida = 0; golpearKart(k, 'giro'); }
     }
   }
   c.discos = c.discos.filter(d => d.vida > 0);
@@ -647,8 +647,8 @@ function choquesEntreKarts() {
     const a = ks[i], b = ks[j], dz = a.dist - b.dist, dx = a.x - b.x;
     if (Math.abs(dz) > 300 || Math.abs(dx) > 0.27 || a.hopY > 8 || b.hopY > 8) continue;
     const empuje = (dx >= 0 ? 1 : -1) * 0.012;
-    if (a.estrellaT > 0 && b.estrellaT <= 0) { golpear(b, 'giro'); continue; }
-    if (b.estrellaT > 0 && a.estrellaT <= 0) { golpear(a, 'giro'); continue; }
+    if (a.estrellaT > 0 && b.estrellaT <= 0) { golpearKart(b, 'giro'); continue; }
+    if (b.estrellaT > 0 && a.estrellaT <= 0) { golpearKart(a, 'giro'); continue; }
     a.x += empuje; b.x -= empuje;
     if (Math.abs(dz) > 90) { // uno choca por detrás: el de atrás pierde velocidad
       const atras = dz < 0 ? a : b, delante = dz < 0 ? b : a;
@@ -700,7 +700,7 @@ function actualizarIA(r) {
   const z1 = zDe(r.dist), i1 = Math.floor(z1 / KR.seg);
   for (let k = -1; k <= 1; k++) for (const o of S[mod(i1 + k, N)].obj) {
     if (!o.activo || o.nota || o.caja) continue;
-    if (Math.abs(delta(o.z - z1)) < 130 && Math.abs(o.x - r.x) < 0.1 + o.rx * 0.9) { o.activo = false; o.reapT = c.reloj + 6500; golpear(r, o.giro || o.monstruo ? 'giro' : 'choque'); }
+    if (Math.abs(delta(o.z - z1)) < 130 && Math.abs(o.x - r.x) < 0.1 + o.rx * 0.9) { o.activo = false; o.reapT = c.reloj + 6500; golpearKart(r, o.giro || o.monstruo ? 'giro' : 'choque'); }
   }
   // vueltas y meta
   const v = Math.floor(r.dist / c.L) + 1;
