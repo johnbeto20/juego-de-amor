@@ -122,7 +122,7 @@ function dibujarCajaDialogo(s) {
     const cx = izq ? 104 : 856;
     dibujarRetrato(l.quien, l.emo, cx, BY + BH / 2, 52, !izq);
     ctx.font = `bold 17px ${FUENTE}`;
-    const nombre = NOMBRES[l.quien], nw = ctx.measureText(nombre).width + 30;
+    const nombre = NOMBRES[l.quien], nw = anchoTexto(ctx, nombre) + 30;
     const nx = izq ? 60 : 900 - nw, ny = arriba ? BY + BH - 12 : BY - 18;
     ctx.fillStyle = l.quien === 'he' ? '#5b7bd5' : '#e0609a'; rrect(ctx, nx, ny, nw, 30, 12); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(nombre, nx + 15, ny + 21);
@@ -191,7 +191,7 @@ function dibujarChat(s) {
   }
   for (let k = burbujas.length - 1; k >= 0 && y > top - 100; k--) {
     const b = burbujas[k], mio = b.l.quien === G.personaje;
-    const bw = Math.max(...b.lineas.map(t => ctx.measureText(t).width)) + 24, bh = b.lineas.length * 20 + 16;
+    const bw = Math.max(...b.lineas.map(t => anchoTexto(ctx, t))) + 24, bh = b.lineas.length * 20 + 16;
     const bx = mio ? px + pw - 26 - bw : px + 26;
     y -= bh;
     ctx.fillStyle = mio ? '#ff8fbf' : '#f4ecf8'; rrect(ctx, bx, y, bw, bh, 14); ctx.fill();
@@ -643,16 +643,19 @@ function mostrar(id) { ocultarPantallas(); $(id).classList.remove('hidden'); }
 function refrescarTactil() {
   const tactil = modoTactil();
   const enJuego = G.estado === 'jugando' || (G.estado === 'carrera' && !(C && C.fase === 'resultados'));
-  $('touchControls').classList.toggle('visible', tactil && enJuego);
-  $('btnPausa').classList.toggle('hidden', !enJuego);
+  const enNavidad = G.estado === 'navidad' && N && N.fase !== 'final';
+  $('touchControls').classList.toggle('visible', tactil && enJuego); // en Navidad se juega deslizando el dedo
+  $('btnPausa').classList.toggle('hidden', !(enJuego || enNavidad));
+  navMostrarUI();
   $('btnSaltar').classList.toggle('hidden', !(tactil && G.estado === 'escena'));
 }
 const pidiendoGirar = () => document.body.classList.contains('girar');
 // motor.js la llama cada vez que cambia el tamaño u orientación de la pantalla
 function pantallaCambiada() {
+  redibujar = true;
   if (pidiendoGirar()) { // teléfono en vertical: la partida queda en pausa hasta volver a horizontal
     for (const k in teclas) teclas[k] = false;
-    if (G.estado === 'jugando' || G.estado === 'carrera') pausar();
+    if (G.estado === 'jugando' || G.estado === 'carrera' || G.estado === 'navidad') pausar();
   }
   refrescarTactil();
 }
@@ -669,6 +672,7 @@ function pantallaCompletaMovil() {
 
 function irAlMenu() {
   if (G.modo === 'carrera') salirDeCarrera();
+  if (G.modo === 'navidad') { G.modo = null; salirDeNavidad(); }
   G.estado = 'menu'; G.modo = null; G.L = null; PART = [];
   AudioSys.pararCancion(); AudioSys.atenuar(1); // por si se sale desde la pausa o a mitad del concierto
   mostrar('screenModo');
@@ -678,35 +682,48 @@ function irAlMenu() {
 // Segundo paso del inicio: elegir a quién se controla. Las tarjetas cambian según el modo.
 function elegirModo(modo) {
   G.modo = modo;
-  const carrera = modo === 'carrera';
-  $('textoElegir').textContent = carrera ? '¿Quién conduce? (quien no elijas correrá contra ti… o a tu lado)' : '¿A quién vas a controlar? (quien no elijas te esperará al final de cada capítulo)';
-  $('btnPlayTxt').textContent = carrera ? '¡A CORRER!' : 'JUGAR';
-  $('subtitulo').textContent = carrera ? 'Gran Premio del Distrito Musical' : 'Cinco reencuentros, una canción y un hogar';
+  const carrera = modo === 'carrera', navidad = modo === 'navidad';
+  $('textoElegir').textContent = navidad ? '¿Quién atrapa los regalos? (quien no elijas te espera al final con el mejor regalo)'
+    : carrera ? '¿Quién conduce? (quien no elijas correrá contra ti… o a tu lado)' : '¿A quién vas a controlar? (quien no elijas te esperará al final de cada capítulo)';
+  $('btnPlayTxt').textContent = navidad ? '¡A ATRAPAR!' : carrera ? '¡A CORRER!' : 'JUGAR';
+  $('subtitulo').textContent = navidad ? 'Regalos de Navidad' : carrera ? 'Gran Premio del Distrito Musical' : 'Cinco reencuentros, una canción y un hogar';
   for (const t of ['he', 'ella']) {
-    const P = carrera ? PERFILES_KART[t] : PERFILES[t], id = t === 'he' ? 'He' : 'Ella';
+    const P = navidad ? PERFILES_NAV[t] : carrera ? PERFILES_KART[t] : PERFILES[t], id = t === 'he' ? 'He' : 'Ella';
     $('pw' + id).textContent = P.poder; $('dt' + id).textContent = P.detalle; $('st' + id).textContent = P.estilo;
-    $('ico' + id).src = spriteURL(carrera ? P.icono : (t === 'he' ? 'saxo_mini' : 'piano'), 60);
+    $('ico' + id).src = navidad ? navURL(P.icono, 60) : spriteURL(carrera ? P.icono : (t === 'he' ? 'saxo_mini' : 'piano'), 60);
   }
   let cap = 0;
   try { cap = +(localStorage.getItem('juntos_capitulo') || 0); } catch (e) { cap = 0; }
-  $('btnContinuar').classList.toggle('hidden', carrera || !(cap > 0));
+  $('btnContinuar').classList.toggle('hidden', carrera || navidad || !(cap > 0));
   $('btnContinuarTxt').textContent = `Continuar: ${GUION[cap] ? GUION[cap].titulo : ''}`;
   $('btnContinuar').dataset.cap = cap;
-  ponerAyuda(carrera);
+  ponerAyuda(modo);
   mostrar('screenTitle');
 }
 function pausar() {
-  if (G.estado !== 'jugando' && G.estado !== 'carrera') return;
+  if (G.estado !== 'jugando' && G.estado !== 'carrera' && G.estado !== 'navidad') return;
   G.estadoPausa = G.estado; G.estado = 'pausa'; refrescarTactil();
-  $('btnReiniciar').textContent = G.modo === 'carrera' ? '↻ Reiniciar carrera' : '↻ Reiniciar capítulo';
+  $('btnReiniciar').textContent = G.modo === 'carrera' ? '↻ Reiniciar carrera' : G.modo === 'navidad' ? '↻ Empezar de nuevo' : '↻ Reiniciar capítulo';
   mostrar('screenPausa');
   AudioSys.atenuar(0.3);
   if (G.modo === 'carrera') AudioSys.motorKart(false);
+  if (G.modo === 'navidad') MusicaNav.volumen(0.3);
 }
 function reanudar() {
   ocultarPantallas(); G.estado = G.estadoPausa || 'jugando'; refrescarTactil(); AudioSys.atenuar(1); limpiarPulsos();
   if (G.modo === 'carrera') AudioSys.motorKart(true);
+  if (G.modo === 'navidad') MusicaNav.volumen(N && N.fase === 'final' ? 0.65 : 0.8);
 }
+// Al cambiar de app, de pestaña o bloquear el teléfono: la partida se pausa sola y el sonido se calla
+document.addEventListener('visibilitychange', () => {
+  const ac = AudioSys.ctx;
+  if (document.hidden) {
+    for (const k in teclas) teclas[k] = false;
+    pausar();
+    if (ac && ac.state === 'running') ac.suspend().catch(() => {});
+  } else if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {});
+  if (G.modo === 'navidad') MusicaNav.pausar(document.hidden); // los villancicos también se callan
+});
 function mostrarGameOver() {
   const otro = otroDe(G.personaje);
   $('goImg').src = spriteURL(G.personaje === 'he' ? 'he_mareado' : 'ella_mareada', 220);
@@ -821,8 +838,11 @@ function prepararHTML() {
   $('imgModoCarrera').src = miniaturaCarrera();
   ponerAyuda(false);
 }
-function ponerAyuda(carrera) {
-  const ayuda = carrera
+function ponerAyuda(modo) {
+  const carrera = modo === true || modo === 'carrera';
+  const ayuda = modo === 'navidad'
+    ? [[['flecha_izq', 'flecha_der'], 'Moverse (o desliza el dedo)'], [[], '🎵 N / B: cambiar villancico'], [['boton_pausa'], 'Pausa (P / Esc)']]
+    : carrera
     ? [[['flecha_izq', 'flecha_der'], 'Girar'], [['flecha_aba'], 'Frenar'], [['boton_a2'], 'Saltar y derrapar (Espacio)'], [['boton_b2'], 'Usar objeto (E)'], [['boton_pausa'], 'Pausa (P / Esc)']]
     : [[['flecha_izq', 'flecha_der'], 'Moverse (camina… y corre)'], [['flecha_aba'], 'Agacharse · barrida de ' + NOMBRES.he], [['flecha_arr', 'boton_a2'], 'Saltar (Espacio)'], [['boton_b2'], 'Poder musical (E)'], [['boton_pausa'], 'Pausa (P / Esc)']];
   $('ayuda').innerHTML = ayuda.map(([ns, txt]) => `<span>${ns.map(n => `<img src="${spriteURL(n, 44)}" alt="">`).join('')}${txt}</span>`).join('');
@@ -836,6 +856,7 @@ function dibujarPrevias() {
     const g = c.getContext('2d'), a = PREVIA[t];
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 150, 150);
     if (G.modo === 'carrera') { $(t === 'he' ? 'lblHe' : 'lblElla').textContent = dibujarPreviaKart(g, t, G.tiempo); continue; }
+    if (G.modo === 'navidad') { $(t === 'he' ? 'lblHe' : 'lblElla').textContent = dibujarPreviaNavidad(g, t, G.tiempo); continue; }
     const fases = [['caminar', 2800, 'caminando'], ['correr', 1700, 'corriendo'], ['salto', 1300, t === 'he' ? 'salto firme' : 'salto alto y planeo'], ['poder', 1500, t === 'he' ? '🎷 saxofón' : '🎹 piano y voz'], ['idle', 1400, 'en reposo']];
     const total = fases.reduce((s, f) => s + f[1], 0);
     let tt = (G.tiempo + (t === 'ella' ? 0 : 0)) % total, fase = fases[0];
@@ -906,6 +927,10 @@ function actualizar() {
       if (tomar('pausa') && C.fase !== 'resultados') { pausar(); break; }
       actualizarCarrera();
       break;
+    case 'navidad':
+      if (tomar('pausa') && N.fase !== 'final') { pausar(); break; }
+      actualizarNavidad();
+      break;
     case 'escena':
       if (tomar('saltarEscena')) Escena.saltar();
       Escena.actualizar();
@@ -933,6 +958,7 @@ function dibujar() {
   ctx.setTransform(ESC, 0, 0, ESC, 0, 0);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   if (G.modo === 'carrera' && C && (G.estado === 'carrera' || G.estado === 'pausa')) { dibujarCarrera(); return; }
+  if (G.modo === 'navidad' && N && (G.estado === 'navidad' || G.estado === 'pausa')) { dibujarNavidad(); return; }
   if (!G.L) {
     dibujarFondoMenu();
     if (G.estado === 'escena') Escena.dibujar();
@@ -988,8 +1014,11 @@ function bucle(t) {
   acum += dt;
   let n = 0;
   while (acum >= PASO && n++ < 6) { actualizar(); acum -= PASO; }
-  dibujar();
+  // si la lógica no avanzó, la imagen sería idéntica: en pantallas de 90/120/144 Hz se ahorra la mitad del dibujo
+  if (n || redibujar) { redibujar = false; dibujar(); }
 }
+// tras cambiar el tamaño del lienzo (se borra) hay que pintar aunque la lógica no haya avanzado
+let redibujar = true;
 
 /* =====================================================================
    ARRANQUE
@@ -998,21 +1027,24 @@ $('cardHe').addEventListener('click', () => { G.personaje = 'he'; $('cardHe').cl
 $('cardElla').addEventListener('click', () => { G.personaje = 'ella'; $('cardElla').classList.add('sel'); $('cardHe').classList.remove('sel'); });
 $('modoHistoria').addEventListener('click', () => elegirModo('historia'));
 $('modoCarrera').addEventListener('click', () => elegirModo('carrera'));
-for (const id of ['modoHistoria', 'modoCarrera']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(id).click(); } });
+$('modoNavidad').addEventListener('click', () => elegirModo('navidad'));
+$('btnNavOtra').addEventListener('click', () => { AudioSys.init(); iniciarNavidad(); });
+$('btnNavMenu').addEventListener('click', irAlMenu);
+for (const id of ['modoHistoria', 'modoCarrera', 'modoNavidad']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(id).click(); } });
 $('btnVolver').addEventListener('click', () => { G.modo = null; mostrar('screenModo'); });
 $('btnCarreraOtra').addEventListener('click', () => { AudioSys.init(); iniciarCarrera(); });
 $('btnCarreraMenu').addEventListener('click', irAlMenu);
-$('btnPlay').addEventListener('click', () => { AudioSys.init(); pantallaCompletaMovil(); if (G.modo === 'carrera') { iniciarCarrera(); return; } const c = Math.trunc(+(new URLSearchParams(location.search).get('capitulo') || 1)) - 1; empezarJuego(Number.isFinite(c) ? clamp(c, 0, GUION.length - 1) : 0); });
+$('btnPlay').addEventListener('click', () => { AudioSys.init(); pantallaCompletaMovil(); if (G.modo === 'carrera') { iniciarCarrera(); return; } if (G.modo === 'navidad') { iniciarNavidad(); return; } const c = Math.trunc(+(new URLSearchParams(location.search).get('capitulo') || 1)) - 1; empezarJuego(Number.isFinite(c) ? clamp(c, 0, GUION.length - 1) : 0); });
 $('btnContinuar').addEventListener('click', () => { AudioSys.init(); pantallaCompletaMovil(); empezarJuego(clamp(+$('btnContinuar').dataset.cap || 0, 0, GUION.length - 1)); });
 $('btnRetry').addEventListener('click', reintentar);
 $('btnMenu').addEventListener('click', irAlMenu);
 $('btnAgain').addEventListener('click', irAlMenu);
 $('btnReanudar').addEventListener('click', reanudar);
-$('btnReiniciar').addEventListener('click', () => { if (G.modo === 'carrera') { AudioSys.atenuar(1); iniciarCarrera(); return; } ocultarPantallas(); AudioSys.atenuar(1); G.puntos = G.st.puntosIni; iniciarCapitulo(G.nivelIdx); });
+$('btnReiniciar').addEventListener('click', () => { if (G.modo === 'carrera') { AudioSys.atenuar(1); iniciarCarrera(); return; } if (G.modo === 'navidad') { AudioSys.atenuar(1); iniciarNavidad(); return; } ocultarPantallas(); AudioSys.atenuar(1); G.puntos = G.st.puntosIni; iniciarCapitulo(G.nivelIdx); });
 $('btnSaltar').addEventListener('click', e => { e.stopPropagation(); if (G.estado === 'escena') Escena.saltar(); });
 $('btnSalir').addEventListener('click', irAlMenu);
 $('btnPausa').addEventListener('click', e => { e.stopPropagation(); pausar(); });
-$('btnAudio').addEventListener('click', () => { AudioSys.init(); $('btnAudio').textContent = AudioSys.alternarSilencio() ? '🔇' : '🔊'; });
+$('btnAudio').addEventListener('click', () => { AudioSys.init(); $('btnAudio').textContent = AudioSys.alternarSilencio() ? '🔇' : '🔊'; MusicaNav.silenciar(AudioSys.muted); });
 document.addEventListener('pointerdown', () => AudioSys.init(), { once: true });
 
 cargarAtlas().then(() => {
@@ -1020,7 +1052,8 @@ cargarAtlas().then(() => {
   const q = new URLSearchParams(location.search);
   if (q.get('pj') === 'ella') $('cardElla').click();
   irAlMenu();
-  if (q.get('modo') === 'carrera' || q.get('modo') === 'historia') elegirModo(q.get('modo'));
+  if (['carrera', 'historia', 'navidad'].includes(q.get('modo'))) elegirModo(q.get('modo'));
+  navListo.then(ok => { if (ok) $('imgModoNavidad').src = miniaturaNavidad(); });
   requestAnimationFrame(bucle);
 }).catch(e => {
   $('subtitulo').textContent = '⚠ No se pudieron cargar los sprites — ejecuta "node cortar_sprites.js" en la carpeta del juego.';

@@ -154,7 +154,7 @@
   /* Elegir modo de juego */
   .modos { display: flex; gap: 26px; margin-top: 16px; flex-wrap: wrap; justify-content: center; position: relative; z-index: 2; }
   .modo {
-    width: min(370px, 44vw); min-width: 270px; padding: 12px 14px 16px; border-radius: 22px; cursor: pointer; text-align: center;
+    width: min(340px, 30vw); min-width: 250px; padding: 12px 14px 16px; border-radius: 22px; cursor: pointer; text-align: center;
     border: 3px solid rgba(255,255,255,.25); background: rgba(255,255,255,.07); transition: transform .18s, border-color .18s, background .18s, box-shadow .18s;
   }
   @media (hover: hover) { .modo:hover { transform: translateY(-6px) scale(1.02); border-color: #ffd36e; background: rgba(255,211,110,.12); box-shadow: 0 12px 34px rgba(255,211,110,.22); } }
@@ -166,6 +166,24 @@
   .modoTxt { font-size: 13px; line-height: 1.4; margin-top: 8px; color: rgba(255,255,255,.85); }
   .modoTag { display: inline-block; margin-top: 8px; font-size: 12px; padding: 3px 12px; border-radius: 12px; background: rgba(255,255,255,.12); color: #bfe3ff; }
   .volver { position: absolute; top: 12px; left: 14px; margin: 0; z-index: 5; }
+  /* Modo Navidad: barra de villancicos (sobre el lienzo, arriba al centro) y botones del final */
+  #musicaNav { position: fixed; z-index: 36; transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+               padding: 3px; border-radius: 22px; background: rgba(25,12,50,.78); border: 1.5px solid rgba(255,255,255,.3);
+               box-shadow: 0 4px 16px rgba(0,0,0,.35); font-size: 14px; color: #fff; touch-action: manipulation; }
+  #musicaNav.hidden, #musLista.hidden, #navBotones.hidden { display: none; }
+  #musicaNav button { border: none; background: rgba(255,255,255,.1); color: #fff; font: inherit; cursor: pointer; border-radius: 18px;
+                      padding: .3em .65em; line-height: 1.2; touch-action: manipulation; }
+  #musicaNav button:active { transform: scale(.94); }
+  @media (hover: hover) { #musicaNav button:hover { background: rgba(255,170,210,.35); } }
+  #musNombre { max-width: 17em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: #ffe9a8 !important; }
+  #musLista { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: min(300px, 80vw); max-height: min(60vh, 330px);
+              overflow-y: auto; overscroll-behavior: contain; padding: 6px; border-radius: 16px; background: rgba(22,10,44,.97);
+              border: 1.5px solid rgba(255,255,255,.3); display: flex; flex-direction: column; gap: 2px; }
+  #musLista button { text-align: left; border-radius: 10px; padding: .45em .7em; background: transparent; font-weight: 600; font-size: .92em; }
+  #musLista button.sel { background: rgba(255,211,110,.25); color: #ffd36e; }
+  #navBotones { position: fixed; z-index: 34; transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: nowrap; }
+  #navBotones .btn { margin: 0; white-space: nowrap; }
+  @media (max-height: 480px) { #navBotones .btn { padding: 5px 16px; font-size: 13px; } }
   /* Resultados de la carrera */
   #screenCarrera { background: radial-gradient(ellipse at 50% 30%, rgba(70,34,130,.92), rgba(15,8,35,.97)); }
   #carImg { height: 120px; margin-bottom: 4px; filter: drop-shadow(0 0 16px rgba(255,211,110,.45)); }
@@ -190,7 +208,7 @@
   @media (max-height: 700px) { .modoImg { height: 130px; } .modo { padding: 10px 12px 12px; } .modos { margin-top: 10px; } }
   @media (max-height: 480px) {
     .modoImg { height: 78px; } .modoTit { font-size: 20px; margin-top: 4px; } .modoSub { font-size: 12px; } .modoTxt { display: none; } .modoTag { margin-top: 4px; font-size: 11px; }
-    .modo { min-width: 220px; padding: 6px 10px 8px; border-radius: 16px; } .modos { gap: 14px; margin-top: 6px; }
+    .modo { min-width: 0; width: min(240px, 30vw); padding: 6px 8px 8px; border-radius: 16px; } .modos { gap: 10px; margin-top: 6px; flex-wrap: nowrap; }
     .volver { top: 6px; left: 8px; padding: 4px 14px; font-size: 13px; }
     #carImg { height: 60px; } #carStats { margin-top: 4px; font-size: 12px; gap: 2px 12px; } #carTabla { margin-top: 6px; gap: 2px; } .fila { padding: 1px 10px; font-size: 12px; } .fila img { height: 18px; }
   }
@@ -249,6 +267,13 @@
         <div class="modoTxt">Karts de saxofón y piano por la ciudad de noche: derrapa, recoge notas, usa objetos y gana a tus rivales.</div>
         <span class="modoTag">🏁 Carrera · 3 vueltas · 6 corredores</span>
       </div>
+      <div class="modo" id="modoNavidad" tabindex="0" role="button">
+        <img class="modoImg" id="imgModoNavidad" alt="">
+        <div class="modoTit">Regalos de Navidad</div>
+        <div class="modoSub">Atrapa todos los regalos que puedas</div>
+        <div class="modoTxt">Una noche nevada llena de regalos, dulces y villancicos. Al final te espera el mejor regalo de todos.</div>
+        <span class="modoTag">🎄 60 segundos · villancicos</span>
+      </div>
     </div>
   </div>
 
@@ -283,6 +308,18 @@
       <button class="btn sec hidden" id="btnContinuar"><span id="btnContinuarTxt">Continuar</span></button>
     </div>
     <div id="ayuda"></div>
+  </div>
+
+  <!-- MODO NAVIDAD: villancicos y botones del final -->
+  <div id="musicaNav" class="hidden">
+    <button id="musAnt" title="Villancico anterior (B)">⏮</button>
+    <button id="musNombre" title="Elegir villancico (N: siguiente)">🎵 <span id="musTxt"></span> ▾</button>
+    <button id="musSig" title="Siguiente villancico (N)">⏭</button>
+    <div id="musLista" class="hidden"></div>
+  </div>
+  <div id="navBotones" class="hidden">
+    <button class="btn small" id="btnNavOtra">↻ Jugar otra vez</button>
+    <button class="btn small sec" id="btnNavMenu">Menú principal</button>
   </div>
 
   <!-- PAUSA -->
@@ -341,6 +378,7 @@
 <!-- Atlas de sprites embebido (generado con: node cortar_sprites.js) -->
 <script src="sprites/atlas_data.js"></script>
 <script src="sprites/atlas_carrera_data.js"></script>
+<script src="sprites/atlas_navidad_data.js"></script>
 <!-- Texto de la historia (editable) y niveles -->
 <script src="js/historia.js"></script>
 <script src="js/niveles.js"></script>
@@ -348,6 +386,7 @@
 <script src="js/motor.js"></script>
 <script src="js/juego.js"></script>
 <script src="js/carrera.js"></script>
+<script src="js/navidad.js"></script>
 <script src="js/escenas.js"></script>
 </body>
 </html>

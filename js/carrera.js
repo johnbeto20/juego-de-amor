@@ -139,18 +139,6 @@ function fondoCarrera() {
 }
 
 /* ---------- Kart de colores distintos para los rivales (cambia el tono del dorado / rosa) ---------- */
-function rgb2hsv(r, g, b) {
-  r /= 255; g /= 255; b /= 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-  let h = 0;
-  if (d) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
-  return [h, mx ? d / mx : 0, mx];
-}
-function hsv2rgb(h, s, v) {
-  const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
-  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
-}
 const _tintes = {};
 function tintar(nombre, t) {
   const clave = nombre + '|' + t.delta + '|' + t.rango[0];
@@ -159,18 +147,41 @@ function tintar(nombre, t) {
   const c = document.createElement('canvas'); c.width = f.w; c.height = f.h;
   const g = c.getContext('2d'); g.drawImage(ATLAS, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
   const im = g.getImageData(0, 0, f.w, f.h), d = im.data;
+  const [h0, h1] = t.rango, sMin = t.sMin, giro = t.delta;
+  // giro de tono en HSV sin crear objetos por píxel: la saturación y el brillo no cambian,
+  // así que el croma (máx − mín) y el mínimo de cada píxel se conservan
   for (let i = 0; i < d.length; i += 4) {
     if (d[i + 3] < 8) continue;
-    const [h, s, v] = rgb2hsv(d[i], d[i + 1], d[i + 2]);
-    if (h >= t.rango[0] && h <= t.rango[1] && s >= t.sMin && v > 0.3) {
-      const n = hsv2rgb(mod(h + t.delta, 360), s, v); d[i] = n[0]; d[i + 1] = n[1]; d[i + 2] = n[2];
-    }
+    const r = d[i], gg = d[i + 1], b = d[i + 2];
+    const mx = r > gg ? (r > b ? r : b) : (gg > b ? gg : b), mn = r < gg ? (r < b ? r : b) : (gg < b ? gg : b), cr = mx - mn;
+    if (!cr || mx <= 76.5 || cr < sMin * mx) continue; // gris, oscuro o poco saturado
+    let h = mx === r ? ((gg - b) / cr) % 6 : mx === gg ? (b - r) / cr + 2 : (r - gg) / cr + 4;
+    h *= 60; if (h < 0) h += 360;
+    if (h < h0 || h > h1) continue;
+    h = mod(h + giro, 360);
+    const x = cr * (1 - Math.abs(((h / 60) % 2) - 1));
+    let R, V, A;
+    if (h < 60) { R = cr; V = x; A = 0; } else if (h < 120) { R = x; V = cr; A = 0; } else if (h < 180) { R = 0; V = cr; A = x; }
+    else if (h < 240) { R = 0; V = x; A = cr; } else if (h < 300) { R = x; V = 0; A = cr; } else { R = cr; V = 0; A = x; }
+    d[i] = R + mn; d[i + 1] = V + mn; d[i + 2] = A + mn;
   }
   g.putImageData(im, 0, 0);
   return (_tintes[clave] = deLienzo(c));
 }
 // la secuencia de un giro completo: espalda → de lado → de frente → de lado → espalda
 const GIRO_KART = [['atras'], ['atras3'], ['perfil1'], ['perfil4'], ['frente'], ['3q'], ['lado'], ['atras3', true], ['atras']];
+/* Los colores de los rivales se preparan durante la cuenta atrás, unos pocos por fotograma.
+   Antes se calculaban la primera vez que un rival giraba o trompeaba, y ese fotograma se trababa. */
+let _colaTintes = [];
+function prepararTintes(corredores) {
+  const vistas = [...new Set(GIRO_KART.map(v => v[0]))];
+  _colaTintes = [];
+  for (const v of vistas) for (const r of corredores) if (r.tinte) _colaTintes.push(['k_' + r.pj + '_' + v, r.tinte]);
+}
+function avanzarTintes() {
+  const t0 = performance.now();
+  while (_colaTintes.length && performance.now() - t0 < 4) { const [n, t] = _colaTintes.shift(); tintar(n, t); }
+}
 function kartFuente(pj, vista, tinte) {
   const n = 'k_' + pj + '_' + vista;
   return tinte ? (tintar(n, tinte) || fuente(n)) : fuente(n);
@@ -213,38 +224,39 @@ const TRAMOS = [
 ];
 // [tramo, tramos desde el inicio, tipo, posición lateral]
 const OBJETOS = [
-  [1, 20, 'nota', 0.55], [1, 26, 'nota', 0.55], [1, 32, 'nota', 0.55], [1, 38, 'nota', 0.55], [1, 62, 'cono', -0.55], [1, 62, 'cono', -0.4],
+  [1, 20, 'nota', 0.55], [1, 26, 'nota', 0.55], [1, 32, 'nota', 0.55], [1, 38, 'nota', 0.55], [1, 62, 'cono', -0.55],
   [2, 35, 'caja', -0.5], [2, 35, 'caja', 0], [2, 35, 'caja', 0.5],
   [3, 30, 'cono', 0.2], [3, 40, 'nota', -0.5], [3, 46, 'nota', -0.5], [3, 52, 'nota', -0.5],
   [4, 30, 'derrame', -0.2], [4, 14, 'nota', 0.4], [4, 20, 'nota', 0.4],
-  [5, 40, 'valla', 0.45], [5, 20, 'nota', -0.5], [5, 26, 'nota', -0.5], [5, 32, 'nota', -0.5],
-  [6, 62, 'caja', -0.5], [6, 62, 'caja', 0], [6, 62, 'caja', 0.5], [6, 85, 'cono', -0.7], [6, 85, 'cono', -0.55], [6, 112, 'nota', 0.3], [6, 118, 'nota', 0.3], [6, 124, 'nota', 0.3],
-  [7, 28, 'nota', 0.75], [7, 36, 'nota', 0.8], [7, 44, 'nota', 0.8], [7, 52, 'nota', 0.75], [7, 70, 'bafles', -0.8],
+  [5, 20, 'nota', -0.5], [5, 26, 'nota', -0.5], [5, 32, 'nota', -0.5],
+  [6, 62, 'caja', -0.5], [6, 62, 'caja', 0], [6, 62, 'caja', 0.5], [6, 85, 'cono', -0.55], [6, 112, 'nota', 0.3], [6, 118, 'nota', 0.3], [6, 124, 'nota', 0.3],
+  [7, 28, 'nota', 0.75], [7, 36, 'nota', 0.8], [7, 44, 'nota', 0.8], [7, 52, 'nota', 0.75],
   [8, 10, 'nota', -0.5], [8, 40, 'derrame', 0.3],
   [9, 25, 'cono', 0], [9, 12, 'nota', 0.4], [9, 18, 'nota', 0.4],
   [10, 30, 'caja', -0.5], [10, 30, 'caja', 0], [10, 30, 'caja', 0.5], [10, 90, 'nota', 0.5], [10, 96, 'nota', 0.5],
   [11, 40, 'derrame', 0.3],
   [12, 30, 'nota', 0], [12, 38, 'nota', 0], [12, 46, 'nota', 0], [12, 54, 'nota', 0], [12, 62, 'nota', 0],
-  [13, 30, 'valla', -0.4], [13, 55, 'cono', 0.4], [13, 12, 'nota', 0.6], [13, 18, 'nota', 0.6],
+  [13, 12, 'nota', 0.6], [13, 18, 'nota', 0.6],
   [14, 20, 'caja', -0.5], [14, 20, 'caja', 0], [14, 20, 'caja', 0.5], [14, 80, 'tambor', -0.6],
   [15, 15, 'nota', -0.5], [15, 22, 'nota', -0.5], [15, 29, 'nota', -0.5],
-  [16, 15, 'cono', 0.3], [16, 55, 'bafles', 0.6],
+  [16, 55, 'bafles', 0.6],
   [17, 10, 'nota', 0.4], [18, 10, 'nota', -0.4], [17, 40, 'nota', 0.5], [18, 40, 'nota', -0.5],
-  [19, 25, 'cono', -0.3], [19, 25, 'cono', -0.15], [19, 70, 'nota', 0.4], [19, 76, 'nota', 0.4],
-  [20, 15, 'nota', -0.6], [20, 22, 'nota', -0.65], [20, 29, 'nota', -0.65], [20, 36, 'nota', -0.6], [20, 55, 'cono', -0.2], [20, 62, 'valla', 0.3],
+  [19, 25, 'cono', -0.3], [19, 70, 'nota', 0.4], [19, 76, 'nota', 0.4],
+  [20, 15, 'nota', -0.6], [20, 22, 'nota', -0.65], [20, 29, 'nota', -0.65], [20, 36, 'nota', -0.6],
   [21, 40, 'caja', -0.5], [21, 40, 'caja', 0], [21, 40, 'caja', 0.5], [21, 70, 'cono', 0.5],
   [22, 22, 'derrame', 0], [22, 12, 'nota', 0.5], [22, 18, 'nota', 0.5],
-  [23, 20, 'cono', 0.3], [23, 20, 'cono', 0.45],
+  [23, 20, 'cono', 0.3],
   [24, 25, 'nota', 0.3], [24, 32, 'nota', 0.3], [24, 39, 'nota', 0.3], [24, 46, 'nota', 0.3], [24, 70, 'valla', -0.35],
-  [25, 40, 'bafles', 0.8], [25, 20, 'nota', -0.7], [25, 28, 'nota', -0.75], [25, 36, 'nota', -0.75], [25, 44, 'nota', -0.7],
+  [25, 20, 'nota', -0.7], [25, 28, 'nota', -0.75], [25, 36, 'nota', -0.75], [25, 44, 'nota', -0.7],
   [26, 25, 'caja', -0.5], [26, 25, 'caja', 0], [26, 25, 'caja', 0.5], [26, 70, 'tambor', 0.5],
-  [27, 30, 'nota', 0], [27, 38, 'nota', 0], [27, 46, 'nota', 0], [27, 70, 'cono', -0.5], [27, 70, 'cono', -0.35],
+  [27, 30, 'nota', 0], [27, 38, 'nota', 0], [27, 46, 'nota', 0], [27, 70, 'cono', -0.5],
   [28, 40, 'caja', -0.5], [28, 40, 'caja', 0], [28, 40, 'caja', 0.5], [28, 75, 'nota', 0], [28, 82, 'nota', 0], [28, 89, 'nota', 0], [28, 96, 'nota', 0],
 ];
 // plataformas de turbo: [tramo, tramos desde el inicio, posición]
 const PADS = [[6, 22, 0], [10, 70, -0.5], [14, 60, 0.5], [3, 35, 0], [12, 20, 0.4], [28, 14, 0], [21, 60, 0], [24, 50, -0.4], [26, 55, 0.3]];
 // monstruos que estorban: [tramo, tramos desde el inicio, tipo, posición]
-const MONSTRUOS = [[6, 100, 'tambor', 0.55], [6, 40, 'fantasma', 0], [8, 28, 'metro', 0], [11, 62, 'vinilo', 0], [12, 80, 'bafle', -0.35], [15, 60, 'metro', 0], [16, 38, 'fantasma', 0], [19, 48, 'vinilo', 0], [2, 55, 'fantasma', 0.4], [13, 80, 'tambor', -0.2], [22, 38, 'metro', 0], [25, 22, 'fantasma', 0.3], [27, 55, 'vinilo', 0], [24, 60, 'bafle', 0.4]];
+// (las curvas más cerradas —tramos 5, 7, 8, 13, 20 y 25— quedan libres de obstáculos)
+const MONSTRUOS = [[6, 40, 'fantasma', 0], [11, 62, 'vinilo', 0], [12, 80, 'bafle', -0.35], [15, 60, 'metro', 0], [16, 38, 'fantasma', 0], [19, 48, 'vinilo', 0], [2, 55, 'fantasma', 0.4]];
 
 const OBJ = {
   cono:    { spr: 'k_cono', ww: 340, rx: 0.075, bajo: true },
@@ -374,6 +386,7 @@ function iniciarCarrera() {
   };
   C.mejorTiempo = leerMejor();
   C.pos = mod(KR.linea * KR.seg + yo.dist - KR.jugZ, C.L);
+  prepararTintes(corredores);
   AudioSys.musicaTema('carrera');
   AudioSys.motorKart(true);
   refrescarTactil();
@@ -404,6 +417,7 @@ function chispa(x, y, col, n, o) {
 function actualizarCarrera() {
   const c = C; if (!c) return;
   c.frame++;
+  if (_colaTintes.length) avanzarTintes();
   if (c.avisoT > 0) c.avisoT -= PASO;
   if (c.flash > 0) c.flash -= PASO;
   if (c.shake > 0) c.shake -= PASO;

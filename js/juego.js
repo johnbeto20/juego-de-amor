@@ -1147,6 +1147,26 @@ function tresCortes(n, x, y, w, h, cap) {
   }
 }
 function spriteEstirado(n, x, y, w, h) { const f = FR[n]; if (f) ctx.drawImage(ATLAS, f.x, f.y, f.w, f.h, x, y, w, h); }
+/* Resplandores ya pintados. shadowBlur es de lo más caro del canvas (en teléfonos la GPU tiene que
+   dibujar aparte y desenfocar en cada fotograma), así que las formas fijas con brillo se pintan una
+   vez, al doble de resolución como el lienzo principal, y luego solo se copian. */
+const _brillos = new Map();
+function lienzoBrillo(clave, w, h, pad, pintar) {
+  let c = _brillos.get(clave);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = Math.ceil((w + pad * 2) * 2); c.height = Math.ceil((h + pad * 2) * 2);
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.setTransform(2, 0, 0, 2, pad * 2, pad * 2);
+    pintar(g);
+    _brillos.set(clave, c);
+  }
+  return c;
+}
+// dibuja un lienzo de lienzoBrillo con su esquina de contenido (sin el margen del brillo) en (x, y)
+function dibujarBrillo(c, x, y, pad) { ctx.drawImage(c, x - pad, y - pad, c.width / 2, c.height / 2); }
+const spriteEn = (g, n, x, y, w, h) => { const f = FR[n]; if (f) g.drawImage(ATLAS, f.x, f.y, f.w, f.h, x, y, w, h); };
 // Rellena un rectángulo con baldosas de t px; la primera fila lleva el borde superior de la baldosa
 function mosaico(n, x, y, w, h, t) {
   const f = FR[n]; if (!f) return;
@@ -1246,23 +1266,23 @@ function dibujarPlataforma(pl, camX) {
       break;
     }
     case 'estrella': {
-      ctx.save();
-      ctx.shadowColor = 'rgba(255,230,120,.9)'; ctx.shadowBlur = 16;
-      const g = ctx.createLinearGradient(x, 0, x + w, 0);
-      g.addColorStop(0, '#ffd76e'); g.addColorStop(0.5, '#fff3c0'); g.addColorStop(1, '#ffd76e');
-      ctx.fillStyle = g; rrect(ctx, x, y, w, 10, 5); ctx.fill();
-      ctx.restore();
+      dibujarBrillo(lienzoBrillo('estrella|' + w, w, 10, 14, g => {
+        g.shadowColor = 'rgba(255,230,120,.9)'; g.shadowBlur = 16;
+        const gr = g.createLinearGradient(0, 0, w, 0);
+        gr.addColorStop(0, '#ffd76e'); gr.addColorStop(0.5, '#fff3c0'); gr.addColorStop(1, '#ffd76e');
+        g.fillStyle = gr; rrect(g, 0, 0, w, 10, 5); g.fill();
+      }), x, y, 14);
       spr('estrella', x + 2, y + 12, { h: 20, medio: true, rot: G.tiempo / 900 });
       spr('estrella', x + w - 2, y + 12, { h: 20, medio: true, rot: -G.tiempo / 900 });
       break;
     }
     case 'nube': {
-      ctx.save();
-      ctx.fillStyle = 'rgba(225,225,255,.92)'; ctx.shadowColor = 'rgba(180,180,255,.7)'; ctx.shadowBlur = 12;
-      const n = Math.max(2, Math.round(w / 34));
-      for (let i = 0; i <= n; i++) { ctx.beginPath(); ctx.arc(x + (i / n) * w, y + 12 + (i % 2) * 4, 16 + (i % 2) * 4, 0, 7); ctx.fill(); }
-      ctx.fillRect(x, y + 10, w, 14);
-      ctx.restore();
+      dibujarBrillo(lienzoBrillo('nube|' + w, w, 40, 30, g => {
+        g.fillStyle = 'rgba(225,225,255,.92)'; g.shadowColor = 'rgba(180,180,255,.7)'; g.shadowBlur = 12;
+        const n = Math.max(2, Math.round(w / 34));
+        for (let i = 0; i <= n; i++) { g.beginPath(); g.arc((i / n) * w, 12 + (i % 2) * 4, 16 + (i % 2) * 4, 0, 7); g.fill(); }
+        g.fillRect(0, 10, w, 14);
+      }), x, y, 30);
       break;
     }
     case 'piedra': mosaico('b_piedra', x, y - 3, w, h + 3, 40); break;
@@ -1286,15 +1306,14 @@ function dibujarPlataforma(pl, camX) {
       ctx.save();
       ctx.globalAlpha = 1 - (pl.aparece || 0);
       const off = pl.pisadaT > 0 ? (Math.random() - 0.5) * 3 : 0;
-      if (pl.pisadaT > 0 || pl.pisadaT === 0) { ctx.shadowColor = 'rgba(255,120,120,.9)'; ctx.shadowBlur = 10; }
-      spriteEstirado('teclas', x + off, y - 4, w, 30);
+      if (pl.pisadaT > 0 || pl.pisadaT === 0) {
+        dibujarBrillo(lienzoBrillo('teclas|' + w, w, 30, 12, g => { g.shadowColor = 'rgba(255,120,120,.9)'; g.shadowBlur = 10; spriteEn(g, 'teclas', 0, 0, w, 30); }), x + off, y - 4, 12);
+      } else spriteEstirado('teclas', x + off, y - 4, w, 30);
       ctx.restore();
       break;
     }
     case 'pentagrama': {
-      ctx.save(); ctx.shadowColor = 'rgba(190,220,255,.8)'; ctx.shadowBlur = 12;
-      spriteEstirado('pentagrama', x - 6, y - 10, w + 12, 38);
-      ctx.restore();
+      dibujarBrillo(lienzoBrillo('pentagrama|' + w, w + 12, 38, 12, g => { g.shadowColor = 'rgba(190,220,255,.8)'; g.shadowBlur = 12; spriteEn(g, 'pentagrama', 0, 0, w + 12, 38); }), x - 6, y - 10, 12);
       break;
     }
   }
@@ -1356,7 +1375,9 @@ function dibujarTrampa(t, camX) {
     ctx.save();
     ctx.shadowColor = '#b77bff'; ctx.shadowBlur = 12;
     ctx.fillStyle = `rgba(170,110,255,${fl})`;
-    for (let i = 0; i < t.w; i += 12) { ctx.beginPath(); ctx.moveTo(x + i, t.base); ctx.lineTo(x + i + 6, t.base - 18 - Math.random() * 3); ctx.lineTo(x + i + 12, t.base); ctx.fill(); }
+    ctx.beginPath();
+    for (let i = 0; i < t.w; i += 12) { ctx.moveTo(x + i, t.base); ctx.lineTo(x + i + 6, t.base - 18 - Math.random() * 3); ctx.lineTo(x + i + 12, t.base); }
+    ctx.fill();
     ctx.strokeStyle = `rgba(230,210,255,${fl})`; ctx.lineWidth = 2;
     ctx.beginPath();
     for (let i = 0; i <= t.w; i += 8) ctx.lineTo(x + i, t.base - 10 - Math.random() * 12);
@@ -1594,7 +1615,8 @@ function dibujarFondo() {
     const sy = 110 + pr * 230;
     ctx.fillStyle = 'rgba(255,224,138,.25)'; ctx.beginPath(); ctx.arc(W - 200, sy, 84, 0, 7); ctx.fill();
     ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(W - 200, sy, 54, 0, 7); ctx.fill();
-    for (let i = 0; i < 40 * pr; i++) { const e = ESTRELLAS_FONDO[i]; ctx.fillStyle = `rgba(255,255,230,${pr * 0.7})`; ctx.fillRect(e.x, e.y * 0.5, 2, 2); }
+    ctx.fillStyle = `rgba(255,255,230,${pr * 0.7})`;
+    for (let i = 0; i < 40 * pr; i++) { const e = ESTRELLAS_FONDO[i]; ctx.fillRect(e.x, e.y * 0.5, 2, 2); }
     ctx.fillStyle = 'rgba(255,200,220,.45)';
     for (let i = 0; i < 6; i++) {
       const x = ((i * 430 - cam * 0.15 + t * 0.01) % (W + 300) + W + 300) % (W + 300) - 150;
@@ -1643,7 +1665,9 @@ function dibujarFondo() {
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, mezclaColor('#4a3a8a', '#120c34', pr)); g.addColorStop(0.55, mezclaColor('#e0688e', '#5a2a72', pr)); g.addColorStop(1, mezclaColor('#ffb36a', '#8a3a6a', pr));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 60 * pr; i++) { const e = ESTRELLAS_FONDO[i]; ctx.fillStyle = `rgba(255,255,230,${pr * 0.8 * (0.5 + 0.5 * Math.sin(t / 600 + e.f))})`; ctx.fillRect(e.x, e.y * 0.45, 2, 2); }
+    ctx.fillStyle = '#ffffe6'; // el brillo de cada estrella va en globalAlpha: no se crea un color por estrella
+    for (let i = 0; i < 60 * pr; i++) { const e = ESTRELLAS_FONDO[i]; ctx.globalAlpha = pr * 0.8 * (0.5 + 0.5 * Math.sin(t / 600 + e.f)); ctx.fillRect(e.x, e.y * 0.45, 2, 2); }
+    ctx.globalAlpha = 1;
     // fuegos artificiales a lo lejos
     if (pr > 0.3 && Math.random() < 0.012) fuegosFondo.push({ x: azar(80, W - 80), y: azar(40, 170), t: 0, c: ['255,140,200', '255,220,120', '150,200,255', '170,255,160'][Math.floor(Math.random() * 4)] });
     for (const f of fuegosFondo) {
@@ -1697,10 +1721,11 @@ function dibujarFondo() {
     // cristales lejanos que titilan
     for (let i = 0; i < 26; i++) {
       const e = ESTRELLAS_FONDO[i * 4], x = ((e.x * 2 - cam * 0.15) % (W + 100) + W + 100) % (W + 100) - 50, y = 80 + e.y * 0.55;
-      const a = 0.25 + 0.35 * Math.abs(Math.sin(t / 900 + e.f));
-      ctx.fillStyle = `rgba(${['170,140,255', '120,220,255', '255,150,220'][i % 3]},${a})`;
+      ctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(t / 900 + e.f));
+      ctx.fillStyle = ['#aa8cff', '#78dcff', '#ff96dc'][i % 3];
       ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 4, y); ctx.fill();
     }
+    ctx.globalAlpha = 1;
     // capas de roca
     ctx.fillStyle = '#1b1130';
     for (let i = -1; i < 6; i++) { const x = i * 300 - (cam * 0.25 % 300); ctx.beginPath(); ctx.moveTo(x, H); ctx.lineTo(x + 60, 300); ctx.lineTo(x + 140, 340); ctx.lineTo(x + 210, 260); ctx.lineTo(x + 300, H); ctx.fill(); }
@@ -1720,11 +1745,12 @@ function dibujarFondo() {
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#0b1030'); g.addColorStop(0.7, '#241a4d'); g.addColorStop(1, '#3a2260');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffe6';
     for (const e of ESTRELLAS_FONDO) {
-      const tw = 0.35 + 0.65 * Math.abs(Math.sin(t / 700 + e.f));
-      ctx.fillStyle = `rgba(255,255,230,${tw})`;
+      ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t / 700 + e.f));
       ctx.fillRect((e.x - cam * 0.03 + W) % W, e.y, e.s, e.s);
     }
+    ctx.globalAlpha = 1;
     if (!fugaz && Math.random() < 0.006) fugaz = { x: azar(200, W), y: azar(20, 160), t: 0 };
     if (fugaz) {
       fugaz.t += PASO; const k = fugaz.t / 700;
@@ -1886,9 +1912,9 @@ function dibujarPoderes(camX) {
     const parp = k.vida < 1200 && Math.floor(t / 100) % 2 === 0;
     const a = parp ? 0.35 : Math.min(1, (k.vida) / 400);
     ctx.save(); ctx.globalAlpha = a;
-    ctx.shadowColor = `hsl(${280 + k.i * 22},90%,75%)`; ctx.shadowBlur = 10 + k.brillo * 20;
-    ctx.fillStyle = '#fdfbff'; rrect(ctx, x, k.y, k.w, k.h, 4); ctx.fill();
-    ctx.shadowBlur = 0;
+    const tono = 280 + k.i * 22, tecla = blur => g => { g.shadowColor = `hsl(${tono},90%,75%)`; g.shadowBlur = blur; g.fillStyle = '#fdfbff'; rrect(g, 0, 0, k.w, k.h, 4); g.fill(); };
+    dibujarBrillo(lienzoBrillo('piano10|' + k.i + '|' + k.w, k.w, k.h, 24, tecla(10)), x, k.y, 24);
+    if (k.brillo > 0.02) { ctx.globalAlpha = a * Math.min(1, k.brillo); dibujarBrillo(lienzoBrillo('piano30|' + k.i + '|' + k.w, k.w, k.h, 24, tecla(30)), x, k.y, 24); ctx.globalAlpha = a; }
     ctx.fillStyle = `hsla(${280 + k.i * 22},80%,70%,${0.35 + k.brillo * 0.6})`; rrect(ctx, x, k.y + k.h - 4, k.w, 4, 2); ctx.fill();
     ctx.fillStyle = '#2a2040'; ctx.fillRect(x + 12, k.y, 9, 8); ctx.fillRect(x + 36, k.y, 9, 8);
     ctx.strokeStyle = 'rgba(80,60,120,.5)'; ctx.beginPath(); ctx.moveTo(x + 29, k.y + 8); ctx.lineTo(x + 29, k.y + k.h); ctx.stroke();
@@ -1909,10 +1935,12 @@ function dibujarPoderes(camX) {
     const k = o.d / 330, x = o.x - camX;
     ctx.save();
     ctx.strokeStyle = `rgba(255,205,90,${1 - k})`; ctx.lineWidth = 4; ctx.shadowColor = '#ffcf5e'; ctx.shadowBlur = 10;
+    ctx.beginPath();
     for (let i = 0; i < 3; i++) {
-      const r = 14 + i * 12 + k * 30;
-      ctx.beginPath(); ctx.arc(x - o.dir * i * 14, o.y, r, o.dir > 0 ? -0.8 : Math.PI - 0.8, o.dir > 0 ? 0.8 : Math.PI + 0.8); ctx.stroke();
+      const r = 14 + i * 12 + k * 30, cx = x - o.dir * i * 14, a0 = o.dir > 0 ? -0.8 : Math.PI - 0.8;
+      ctx.moveTo(cx + Math.cos(a0) * r, o.y + Math.sin(a0) * r); ctx.arc(cx, o.y, r, a0, a0 + 1.6);
     }
+    ctx.stroke();
     ctx.restore();
   }
 }
@@ -2099,7 +2127,7 @@ function dibujarHUD() {
     ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
     ctx.font = `bold 17px ${FUENTE}`; ctx.textAlign = 'center';
     const lineas = envolverTexto(ctx, G.aviso.txt, 640);
-    const hh = lineas.length * 22 + 16, tw = Math.max(...lineas.map(l => ctx.measureText(l).width)) + 44;
+    const hh = lineas.length * 22 + 16, tw = Math.max(...lineas.map(l => anchoTexto(ctx, l))) + 44;
     ctx.fillStyle = 'rgba(25,12,40,.85)'; rrect(ctx, W / 2 - tw / 2, 100, tw, hh, 16); ctx.fill();
     ctx.strokeStyle = 'rgba(255,158,203,.6)'; ctx.stroke();
     ctx.fillStyle = '#ffe9f2';

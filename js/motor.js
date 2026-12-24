@@ -90,7 +90,13 @@ function rrect(c, x, y, w, h, r) {
   if (c.roundRect) c.roundRect(x, y, w, h, r);
   else { c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 }
+/* Parte un texto en líneas que caben en maxW. Se recuerda el resultado por fuente y texto:
+   los diálogos y avisos se dibujan 60 veces por segundo y medir cada palabra cada vez es caro. */
+const _lineas = new Map();
 function envolverTexto(c, txt, maxW) {
+  const clave = c.font + '|' + maxW + '|' + txt;
+  const hecho = _lineas.get(clave);
+  if (hecho) return hecho;
   const palabras = txt.split(' '), lineas = [];
   let actual = '';
   for (const p of palabras) {
@@ -99,7 +105,17 @@ function envolverTexto(c, txt, maxW) {
     else actual = prueba;
   }
   if (actual) lineas.push(actual);
+  if (_lineas.size > 400) _lineas.clear();
+  _lineas.set(clave, lineas);
   return lineas;
+}
+// ancho de un texto con la fuente actual, también recordado
+const _anchos = new Map();
+function anchoTexto(c, txt) {
+  const clave = c.font + '|' + txt;
+  let w = _anchos.get(clave);
+  if (w === undefined) { w = c.measureText(txt).width; if (_anchos.size > 600) _anchos.clear(); _anchos.set(clave, w); }
+  return w;
 }
 const FUENTE = '"Segoe UI", "Trebuchet MS", system-ui, sans-serif';
 
