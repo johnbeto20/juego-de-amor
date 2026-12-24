@@ -136,15 +136,15 @@ function dibujarCajaDialogo(s) {
   const y0 = BY + 62 - (lineas.length - 1) * 13;
   lineas.forEach((ln, i) => {
     if (resto <= 0) return;
-    ctx.fillText(ln.slice(0, resto), tx, y0 + i * 27);
+    textoIco(ctx, ln.slice(0, resto), tx, y0 + i * 27);
     resto -= ln.length + 1;
   });
   if (s.chars >= l.txt.length && Math.floor(G.tiempo / 350) % 2 === 0) {
     ctx.fillStyle = '#ffd36e'; ctx.font = `bold 18px ${FUENTE}`; ctx.textAlign = 'center';
-    ctx.fillText('▶', izq || narr ? 900 : 780, BY + BH - 14);
+    textoIco(ctx, '▶', izq || narr ? 900 : 780, BY + BH - 14);
   }
   ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.font = `12px ${FUENTE}`; ctx.textAlign = 'center';
-  ctx.fillText(textoAyudaEscena(), W / 2, BY + BH - 8);
+  textoIco(ctx, textoAyudaEscena(), W / 2, BY + BH - 8);
   ctx.restore();
 }
 
@@ -170,7 +170,7 @@ function dibujarChat(s) {
   // cabecera
   ctx.save(); ctx.beginPath(); ctx.arc(px + 50, py + 62, 21, 0, 7); ctx.fillStyle = '#5a3a7a'; ctx.fill(); ctx.clip();
   spr(otro === 'he' ? 'cara_el_icono' : 'cara_ella_icono', px + 50, py + 64, { h: 46, medio: true }); ctx.restore();
-  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `bold 16px ${FUENTE}`; ctx.fillText(NOMBRES[otro] + ' 💕', px + 80, py + 58);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `bold 16px ${FUENTE}`; textoIco(ctx, NOMBRES[otro] + ' 💕', px + 80, py + 58);
   ctx.fillStyle = '#8dff9d'; ctx.beginPath(); ctx.arc(px + 85, py + 72, 4, 0, 7); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = `12px ${FUENTE}`; ctx.fillText('en línea', px + 94, py + 76);
   ctx.textAlign = 'right'; ctx.fillText(gu.hora || '', px + pw - 30, py + 40);
@@ -191,12 +191,12 @@ function dibujarChat(s) {
   }
   for (let k = burbujas.length - 1; k >= 0 && y > top - 100; k--) {
     const b = burbujas[k], mio = b.l.quien === G.personaje;
-    const bw = Math.max(...b.lineas.map(t => anchoTexto(ctx, t))) + 24, bh = b.lineas.length * 20 + 16;
+    const bw = Math.max(...b.lineas.map(t => anchoIco(ctx, t))) + 24, bh = b.lineas.length * 20 + 16;
     const bx = mio ? px + pw - 26 - bw : px + 26;
     y -= bh;
     ctx.fillStyle = mio ? '#ff8fbf' : '#f4ecf8'; rrect(ctx, bx, y, bw, bh, 14); ctx.fill();
     ctx.fillStyle = mio ? '#3a0a22' : '#2a1030'; ctx.textAlign = 'left';
-    b.lineas.forEach((t, i) => ctx.fillText(t, bx + 12, y + 22 + i * 20));
+    b.lineas.forEach((t, i) => textoIco(ctx, t, bx + 12, y + 22 + i * 20));
     y -= 10;
   }
   ctx.restore();
@@ -207,7 +207,7 @@ function dibujarChat(s) {
   // indicación
   ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = `13px ${FUENTE}`; ctx.textAlign = 'center';
   const ultimo = s.i >= s.lineas.length - 1 && s.espera <= 0;
-  ctx.fillText(ultimo ? (modoTactil() ? '▶ ¡En marcha! (toca)' : '▶ ¡En marcha! (Espacio / toque)') : textoAyudaEscena(), W / 2, H - 4);
+  textoIco(ctx, ultimo ? (modoTactil() ? '▶ ¡En marcha! (toca)' : '▶ ¡En marcha! (Espacio / toque)') : textoAyudaEscena(), W / 2, H - 4);
   ctx.restore();
 }
 
@@ -259,10 +259,10 @@ function pasoNarracion(slides) {
       const txt = textoGuion(sl.txt);
       const lineas = envolverTexto(ctx, txt, 740);
       let resto = Math.floor(this.chars);
-      lineas.forEach((ln, i) => { if (resto > 0) ctx.fillText(ln.slice(0, resto), W / 2, 418 + i * 30 - (lineas.length - 2) * 12); resto -= ln.length + 1; });
+      lineas.forEach((ln, i) => { if (resto > 0) textoIco(ctx, ln.slice(0, resto), W / 2, 418 + i * 30 - (lineas.length - 2) * 12); resto -= ln.length + 1; });
       for (let i = 0; i < slides.length; i++) { ctx.fillStyle = i === this.i ? '#ffd36e' : 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.arc(W / 2 - (slides.length - 1) * 10 + i * 20, 520, 4, 0, 7); ctx.fill(); }
       ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.font = `12px ${FUENTE}`; ctx.textAlign = 'right';
-      ctx.fillText(textoAyudaEscena(), W - 20, 528);
+      textoIco(ctx, textoAyudaEscena(), W - 20, 528);
     },
     fin() {},
   };
@@ -614,7 +614,7 @@ function pasoResumen() {
         const y = 180 + i * 37, ap = clamp((this.t - 200 - i * 140) / 300, 0, 1);
         ctx.globalAlpha = a * ap;
         spr(ic, 300, y - 6, { h: 26, medio: true });
-        ctx.fillStyle = '#fff'; ctx.fillText(txt, 326, y);
+        ctx.fillStyle = '#fff'; textoIco(ctx, txt, 326, y);
       });
       ctx.globalAlpha = a;
       // la pareja camina junta (cada quien con su forma de andar)
@@ -625,7 +625,7 @@ function pasoResumen() {
       spr('perro', W / 2 + 110, 486 - Math.abs(Math.sin(this.t / 90)) * 3, { h: ALTO_PERRO, centro: true, flip: true });
       if (this.t > 700 && Math.floor(this.t / 400) % 2 === 0) {
         ctx.fillStyle = '#ffd36e'; ctx.font = `bold 18px ${FUENTE}`; ctx.textAlign = 'center';
-        ctx.fillText(G.nivelIdx < GUION.length - 1 && !modoTactil() ? '▶ Continuar (Espacio / toque)' : '▶ Continuar (toca)', W / 2, 526);
+        textoIco(ctx, G.nivelIdx < GUION.length - 1 && !modoTactil() ? '▶ Continuar (Espacio / toque)' : '▶ Continuar (toca)', W / 2, 526);
       }
       ctx.restore();
     },
@@ -703,7 +703,8 @@ function elegirModo(modo) {
 function pausar() {
   if (G.estado !== 'jugando' && G.estado !== 'carrera' && G.estado !== 'navidad') return;
   G.estadoPausa = G.estado; G.estado = 'pausa'; refrescarTactil();
-  $('btnReiniciar').textContent = G.modo === 'carrera' ? '↻ Reiniciar carrera' : G.modo === 'navidad' ? '↻ Empezar de nuevo' : '↻ Reiniciar capítulo';
+  const [icoR, txtR] = G.modo === 'carrera' ? ['k_bandera', 'Reiniciar carrera'] : G.modo === 'navidad' ? ['n:regalos', 'Empezar de nuevo'] : ['bandera', 'Reiniciar capítulo'];
+  $('btnReiniciar').innerHTML = imgIco(icoR) + `<span>${txtR}</span>`;
   mostrar('screenPausa');
   AudioSys.atenuar(0.3);
   if (G.modo === 'carrera') AudioSys.motorKart(false);
@@ -743,7 +744,7 @@ function reintentar() {
 function victoriaFinal() {
   G.estado = 'victoria';
   $('vicMsg').textContent = `Del parque a la cafetería, del festival a la cueva y hasta el mirador: cinco reencuentros, una canción y un hogar para ${NOMBRES.he}, ${NOMBRES.ella} y ${PERRO}.`;
-  $('vicPuntos').textContent = `Puntuación final: ${G.puntos} ★`;
+  $('vicPuntos').innerHTML = `Puntuación final: ${G.puntos} ${imgIco('estrella_b')}`;
   mostrar('screenVictory');
   refrescarTactil();
   try { localStorage.setItem('juntos_capitulo', 0); } catch (e) { /* sin almacenamiento */ }
@@ -832,20 +833,54 @@ function prepararHTML() {
   for (const id of ['btnReanudar', 'btnContinuar']) $(id).insertAdjacentHTML('afterbegin', `<img src="${spriteURL('boton_play2', 40)}" alt="">`);
   const fondo = (id, n) => { const u = spriteURL(n, 120); if (u) $(id).style.backgroundImage = `url(${u})`; };
   fondo('tPad', 'dpad');
-  fondo('tJump', 'boton_a'); fondo('tPower', 'boton_b'); fondo('btnPausa', 'boton_pausa');
+  fondo('tJump', 'boton_a'); fondo('tPower', 'boton_b'); fondo('btnPausa', 'boton_pausa'); fondo('btnSaltar', 'flecha_der');
+  pintarBotonAudio();
+  ponerIconosHTML();
   $('imgHeCaraM').src = $('imgHeCara').src; $('imgEllaCaraM').src = $('imgEllaCara').src;
   $('imgModoHistoria').src = miniaturaHistoria();
   $('imgModoCarrera').src = miniaturaCarrera();
   ponerAyuda(false);
 }
+// Los <img class="ico" data-ico="nombre"> del HTML (en lugar de emoji) reciben su sprite; los navideños, cuando carga su atlas
+function ponerIconosHTML() {
+  for (const im of document.querySelectorAll('img[data-ico]')) {
+    const n = im.dataset.ico;
+    if (n.startsWith('n:')) navListo.then(() => { im.src = icoURL(n); });
+    else im.src = icoURL(n);
+  }
+}
+// Botón de sonido: el parlante del juego; silenciado, el mismo parlante en gris y tachado
+let _audioMudo = '';
+function pintarBotonAudio() {
+  const b = $('btnAudio'); if (!b) return;
+  if (AudioSys.muted && !_audioMudo) {
+    const f = FR.parlante1;
+    if (f) {
+      const c = document.createElement('canvas'), h = 120, w = Math.round(h * f.w / f.h); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.drawImage(ATLAS, f.x, f.y, f.w, f.h, 0, 0, w, h);
+      try {
+        const d = g.getImageData(0, 0, w, h), p = d.data;
+        for (let i = 0; i < p.length; i += 4) { const y = (p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11) * 0.75; p[i] = p[i + 1] = p[i + 2] = y; }
+        g.putImageData(d, 0, 0);
+      } catch (e) { /* sin acceso a los píxeles: queda en color, pero tachado */ }
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(30,15,50,.95)'; g.lineWidth = 20; g.beginPath(); g.moveTo(w * 0.1, h * 0.1); g.lineTo(w * 0.9, h * 0.9); g.stroke();
+      g.strokeStyle = '#ff5a7a'; g.lineWidth = 11; g.stroke();
+      try { _audioMudo = c.toDataURL(); } catch (e) { _audioMudo = ''; }
+    }
+  }
+  const u = AudioSys.muted ? _audioMudo : icoURL('parlante1', 120);
+  if (u) b.style.backgroundImage = `url(${u})`;
+  b.classList.toggle('mute', AudioSys.muted);
+}
 function ponerAyuda(modo) {
   const carrera = modo === true || modo === 'carrera';
   const ayuda = modo === 'navidad'
-    ? [[['flecha_izq', 'flecha_der'], 'Moverse (o desliza el dedo)'], [[], '🎵 N / B: cambiar villancico'], [['boton_pausa'], 'Pausa (P / Esc)']]
+    ? [[['flecha_izq', 'flecha_der'], 'Moverse (o desliza el dedo)'], [['n:nota_dorada'], 'N / B: cambiar villancico'], [['boton_pausa'], 'Pausa (P / Esc)']]
     : carrera
     ? [[['flecha_izq', 'flecha_der'], 'Girar'], [['flecha_aba'], 'Frenar'], [['boton_a2'], 'Saltar y derrapar (Espacio)'], [['boton_b2'], 'Usar objeto (E)'], [['boton_pausa'], 'Pausa (P / Esc)']]
     : [[['flecha_izq', 'flecha_der'], 'Moverse (camina… y corre)'], [['flecha_aba'], 'Agacharse · barrida de ' + NOMBRES.he], [['flecha_arr', 'boton_a2'], 'Saltar (Espacio)'], [['boton_b2'], 'Poder musical (E)'], [['boton_pausa'], 'Pausa (P / Esc)']];
-  $('ayuda').innerHTML = ayuda.map(([ns, txt]) => `<span>${ns.map(n => `<img src="${spriteURL(n, 44)}" alt="">`).join('')}${txt}</span>`).join('');
+  $('ayuda').innerHTML = ayuda.map(([ns, txt]) => `<span>${ns.map(n => `<img src="${icoURL(n, 44)}" alt="">`).join('')}${txt}</span>`).join('');
 }
 
 // Vista previa animada de cómo camina, corre y toca cada personaje (pantalla de inicio)
@@ -855,8 +890,8 @@ function dibujarPrevias() {
     const c = $(t === 'he' ? 'prevHe' : 'prevElla'); if (!c) continue;
     const g = c.getContext('2d'), a = PREVIA[t];
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 150, 150);
-    if (G.modo === 'carrera') { $(t === 'he' ? 'lblHe' : 'lblElla').textContent = dibujarPreviaKart(g, t, G.tiempo); continue; }
-    if (G.modo === 'navidad') { $(t === 'he' ? 'lblHe' : 'lblElla').textContent = dibujarPreviaNavidad(g, t, G.tiempo); continue; }
+    if (G.modo === 'carrera') { ponerTextoIco($(t === 'he' ? 'lblHe' : 'lblElla'), dibujarPreviaKart(g, t, G.tiempo)); continue; }
+    if (G.modo === 'navidad') { ponerTextoIco($(t === 'he' ? 'lblHe' : 'lblElla'), dibujarPreviaNavidad(g, t, G.tiempo), NAV_ICONOS); continue; }
     const fases = [['caminar', 2800, 'caminando'], ['correr', 1700, 'corriendo'], ['salto', 1300, t === 'he' ? 'salto firme' : 'salto alto y planeo'], ['poder', 1500, t === 'he' ? '🎷 saxofón' : '🎹 piano y voz'], ['idle', 1400, 'en reposo']];
     const total = fases.reduce((s, f) => s + f[1], 0);
     let tt = (G.tiempo + (t === 'ella' ? 0 : 0)) % total, fase = fases[0];
@@ -882,7 +917,7 @@ function dibujarPrevias() {
     if (fase[0] === 'poder' && t === 'he') { g.strokeStyle = 'rgba(255,205,90,.8)'; g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(100 + i * 12 + (tt / 30) % 20, 80, 10 + i * 8, -0.7, 0.7); g.stroke(); } }
     if (fase[0] === 'poder' && t === 'ella') for (let i = 0; i < 3; i++) { g.fillStyle = `hsla(${280 + i * 22},90%,85%,.95)`; g.fillRect(96 + i * 16, 112 - i * 18, 26, 7); }
     dibujarSprite(g, spriteActor(a), 58, y, { rot, h: (FR[spriteActor(a)] || {}).gh * 1.05 });
-    $(t === 'he' ? 'lblHe' : 'lblElla').textContent = fase[2];
+    ponerTextoIco($(t === 'he' ? 'lblHe' : 'lblElla'), fase[2]);
   }
 }
 
@@ -1044,7 +1079,7 @@ $('btnReiniciar').addEventListener('click', () => { if (G.modo === 'carrera') { 
 $('btnSaltar').addEventListener('click', e => { e.stopPropagation(); if (G.estado === 'escena') Escena.saltar(); });
 $('btnSalir').addEventListener('click', irAlMenu);
 $('btnPausa').addEventListener('click', e => { e.stopPropagation(); pausar(); });
-$('btnAudio').addEventListener('click', () => { AudioSys.init(); $('btnAudio').textContent = AudioSys.alternarSilencio() ? '🔇' : '🔊'; MusicaNav.silenciar(AudioSys.muted); });
+$('btnAudio').addEventListener('click', () => { AudioSys.init(); AudioSys.alternarSilencio(); pintarBotonAudio(); MusicaNav.silenciar(AudioSys.muted); });
 document.addEventListener('pointerdown', () => AudioSys.init(), { once: true });
 
 cargarAtlas().then(() => {

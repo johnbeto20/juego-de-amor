@@ -2102,7 +2102,7 @@ function dibujarHUD() {
     ctx.fillStyle = 'rgba(20,10,35,.7)'; rrect(ctx, bx, by, bw, 40, 12); ctx.fill();
     ctx.strokeStyle = 'rgba(255,120,200,.6)'; ctx.stroke();
     ctx.fillStyle = '#ffd9ec'; ctx.font = `bold 14px ${FUENTE}`; ctx.textAlign = 'left';
-    ctx.fillText('🎭 Director Desafinado', bx + 14, by + 26);
+    textoIco(ctx, '🎭 Director Desafinado', bx + 14, by + 26);
     for (let i = 0; i < J.hpMax; i++) spr('nota_n2', bx + bw - 30 - i * 30, by + 20, { h: 24, medio: true, alpha: i < J.hp ? 1 : 0.18 });
   }
 
@@ -2127,11 +2127,11 @@ function dibujarHUD() {
     ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
     ctx.font = `bold 17px ${FUENTE}`; ctx.textAlign = 'center';
     const lineas = envolverTexto(ctx, G.aviso.txt, 640);
-    const hh = lineas.length * 22 + 16, tw = Math.max(...lineas.map(l => anchoTexto(ctx, l))) + 44;
+    const hh = lineas.length * 22 + 16, tw = Math.max(...lineas.map(l => anchoIco(ctx, l))) + 44;
     ctx.fillStyle = 'rgba(25,12,40,.85)'; rrect(ctx, W / 2 - tw / 2, 100, tw, hh, 16); ctx.fill();
     ctx.strokeStyle = 'rgba(255,158,203,.6)'; ctx.stroke();
     ctx.fillStyle = '#ffe9f2';
-    lineas.forEach((l, i) => ctx.fillText(l, W / 2, 123 + i * 22));
+    lineas.forEach((l, i) => textoIco(ctx, l, W / 2, 123 + i * 22));
     ctx.restore();
   }
 

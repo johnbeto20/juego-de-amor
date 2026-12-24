@@ -101,7 +101,7 @@ function envolverTexto(c, txt, maxW) {
   let actual = '';
   for (const p of palabras) {
     const prueba = actual ? actual + ' ' + p : p;
-    if (c.measureText(prueba).width > maxW && actual) { lineas.push(actual); actual = p; }
+    if (anchoIco(c, prueba) > maxW && actual) { lineas.push(actual); actual = p; }
     else actual = prueba;
   }
   if (actual) lineas.push(actual);
@@ -116,6 +116,121 @@ function anchoTexto(c, txt) {
   let w = _anchos.get(clave);
   if (w === undefined) { w = c.measureText(txt).width; if (_anchos.size > 600) _anchos.clear(); _anchos.set(clave, w); }
   return w;
+}
+
+/* ---------- Íconos del juego dentro de los textos ----------
+   Los emoji genéricos de avisos, diálogos, marcadores y botones se pintan con sprites de los atlas
+   (así se ven igual en cualquier teléfono). También vale escribir [[nombre]] para un sprite concreto;
+   "n:" = atlas navideño y "carbon" = el carbón dibujado a mano. Los emoji de caritas se quedan como texto. */
+const ICONOS = {
+  '🔑': 'llave', '🔓': 'llave', '🔒': 'cerca', '🚩': 'bandera', '🎭': 'director1', '⭐': 'estrella_cara', '✨': 'k_estrellitas',
+  '☕': 'cafe', '🍹': 'coctel', '🎉': 'k_confeti', '🐶': 'perro', '❤': 'corazon', '♥': 'corazon', '💕': 'k_corazones', '💞': 'k_corazones',
+  '💎': 'diamante', '🌼': 'margarita', '🎁': 'regalo', '🎷': 'saxo_mini', '🎹': 'piano', '🔊': 'parlante1', '💿': 'vinilo', '🎤': 'microfono',
+  '🎪': 'reflector', '🎼': 'clave1', '🦀': 'cangrejo1', '🥁': 'tambor1', '⏱': 'metronomo3', '〰': 'onda', '🎺': 'tuba1', '🪗': 'acordeon1',
+  '🦇': 'murcielago1', '👻': 'fantasma1', '🔥': 'b_lava', '🕷': 'arana1', '🌑': 'sombra1', '🪨': 'golem1', '🌀': 'portal',
+  '📷': 'camara', '🎬': 'claqueta', '🎧': 'audifonos', '🎵': 'nota_rosa', '🏁': 'k_bandera', '🏆': 'k_pos1',
+  '★': 'estrella_b', '▶': 'boton_play2', '⏭': 'flecha_der', '⏮': 'flecha_izq', '⏸': 'boton_pausa', '❄': 'n:hielo', '⚫': 'carbon', '🎄': 'n:arbol',
+};
+const _reIco = new RegExp('\\[\\[([\\w:]+)\\]\\]|(' + Object.keys(ICONOS).join('|') + ')\\uFE0F?', 'gu');
+const ICO_CAJA = 1.3, ICO_ALTO = 1.22; // cada ícono mide 1.22 em de alto (y ~1.3 em de ancho si es cuadrado)
+// Parte el texto en trozos de texto y de ícono (recordado: se dibuja 60 veces por segundo)
+const _trozos = new Map();
+function trozosIco(txt) {
+  txt = String(txt);
+  let t = _trozos.get(txt);
+  if (t) return t;
+  // la máquina de escribir corta el texto letra a letra: sin medio emoji ni medio [[nombre]]
+  const limpio = txt.replace(/[\uD800-\uDBFF]$/, '').replace(/\[\[[\w:]*\]?$/, '');
+  t = []; let i = 0;
+  for (const m of limpio.matchAll(_reIco)) {
+    if (m.index > i) t.push(limpio.slice(i, m.index));
+    t.push(m[1] ? { n: m[1] } : { k: m[2] });
+    i = m.index + m[0].length;
+  }
+  if (i < limpio.length) t.push(limpio.slice(i));
+  if (!t.length) t.push('');
+  if (_trozos.size > 500) _trozos.clear();
+  _trozos.set(txt, t);
+  return t;
+}
+const sinIconos = t => t.length === 1 && typeof t[0] === 'string';
+const _pxFuente = new Map();
+function pxFuente(c) {
+  let p = _pxFuente.get(c.font);
+  if (p === undefined) { const m = /(\d+(?:\.\d+)?)px/.exec(c.font); p = m ? +m[1] : 16; _pxFuente.set(c.font, p); }
+  return p;
+}
+// sprite de un ícono: { img, f } (o null si su atlas aún no cargó)
+function infoIco(n) {
+  if (!n) return null;
+  if (n === 'carbon') { if (typeof navCarbon !== 'function') return null; const img = navCarbon(); return { img, f: { x: 0, y: 0, w: img.width, h: img.height } }; }
+  if (n.startsWith('n:')) { if (typeof NAV_IMG === 'undefined' || !NAV_IMG) return null; const f = NAV_FR[n.slice(2)]; return f ? { img: NAV_IMG, f } : null; }
+  const f = FR[n]; return f && ATLAS ? { img: ATLAS, f } : null;
+}
+const nombreIco = (p, mapa) => p.n || (mapa && mapa[p.k]) || ICONOS[p.k];
+// ancho que ocupa un ícono: alto fijo (1.22 em) y ancho según el sprite (los anchos, como el cangrejo, ocupan más)
+function cajaIco(px, n) {
+  const r = infoIco(n), h = px * ICO_ALTO;
+  return (r ? clamp(h * r.f.w / r.f.h, px * 0.9, px * 1.9) : px * (ICO_CAJA - 0.14)) + px * 0.14;
+}
+// ancho de un texto contando sus íconos
+function anchoIco(c, txt, mapa) {
+  const t = trozosIco(txt);
+  if (sinIconos(t)) return anchoTexto(c, t[0]);
+  const px = pxFuente(c);
+  let w = 0;
+  for (const p of t) w += typeof p === 'string' ? anchoTexto(c, p) : cajaIco(px, nombreIco(p, mapa));
+  return w;
+}
+// dibuja un ícono centrado en (cx, cy) dentro de un cuadro de bw × h
+function dibujarIcono(c, n, cx, cy, bw, h) {
+  const r = infoIco(n); if (!r) return;
+  const f = r.f, k = Math.min(bw / f.w, h / f.h), w = f.w * k, hh = f.h * k;
+  c.drawImage(r.img, f.x, f.y, f.w, f.h, cx - w / 2, cy - hh / 2, w, hh);
+}
+/* fillText con íconos. Respeta textAlign/textBaseline del contexto.
+   o.borde: también strokeText (con el strokeStyle/lineWidth ya puestos) · o.mapa: emoji → sprite propios del modo */
+function textoIco(c, txt, x, y, o) {
+  const t = trozosIco(txt);
+  if (sinIconos(t)) { if (o && o.borde) c.strokeText(t[0], x, y); c.fillText(t[0], x, y); return; }
+  const mapa = o && o.mapa, px = pxFuente(c), al = c.textAlign, w = anchoIco(c, txt, mapa), bl = c.textBaseline;
+  const x0 = al === 'center' ? x - w / 2 : al === 'right' || al === 'end' ? x - w : x;
+  const cy = bl === 'middle' ? y : bl === 'top' || bl === 'hanging' ? y + px * 0.5 : bl === 'bottom' || bl === 'ideographic' ? y - px * 0.5 : y - px * 0.34;
+  c.textAlign = 'left';
+  for (let pasada = o && o.borde ? 0 : 1; pasada < 2; pasada++) { // primero todos los bordes, luego el relleno
+    let cx = x0;
+    for (const p of t) {
+      if (typeof p === 'string') { if (pasada) c.fillText(p, cx, y); else c.strokeText(p, cx, y); cx += anchoTexto(c, p); continue; }
+      const n = nombreIco(p, mapa), bw = cajaIco(px, n);
+      if (pasada) dibujarIcono(c, n, cx + bw / 2, cy, bw - px * 0.14, px * ICO_ALTO);
+      cx += bw;
+    }
+  }
+  c.textAlign = al;
+}
+// Lo mismo para el HTML: imágenes (data URL) de los íconos, recordadas por nombre y alto
+const _icoURL = new Map();
+function icoURL(n, alto) {
+  alto = alto || 48;
+  const clave = n + '|' + alto;
+  let u = _icoURL.get(clave);
+  if (u) return u;
+  if (n === 'carbon') { if (typeof navCarbon !== 'function') return ''; const c = document.createElement('canvas'), img = navCarbon(); c.width = Math.round(alto * img.width / img.height); c.height = alto; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); u = c.toDataURL(); }
+  else if (n.startsWith('n:')) u = typeof navURL === 'function' ? navURL(n.slice(2), alto) : '';
+  else u = spriteURL(n, alto);
+  if (u) _icoURL.set(clave, u);
+  return u || '';
+}
+const imgIco = (n, cls) => { const u = icoURL(n); return u ? `<img class="ico${cls ? ' ' + cls : ''}" src="${u}" alt="">` : ''; };
+const escHTML = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// texto (con emoji o [[nombre]]) → HTML con <img class="ico">
+function htmlIco(txt, mapa) {
+  return trozosIco(txt).map(p => typeof p === 'string' ? escHTML(p) : imgIco(p.n || (mapa && mapa[p.k]) || ICONOS[p.k])).join('');
+}
+// pone el texto en un elemento solo si cambió (las etiquetas de la vista previa se piden cada cuadro)
+function ponerTextoIco(el, txt, mapa) {
+  if (!el || el._txt === txt) return;
+  el._txt = txt; el.innerHTML = htmlIco(txt, mapa);
 }
 const FUENTE = '"Segoe UI", "Trebuchet MS", system-ui, sans-serif';
 
@@ -575,7 +690,7 @@ function dibujarParticulas(camX) {
     const a = clamp(p.vida, 0, 1);
     if (p.sp === 'texto') {
       ctx.save(); ctx.globalAlpha = a; ctx.font = `bold 16px ${FUENTE}`; ctx.textAlign = 'center';
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(40,10,40,.8)'; ctx.strokeText(p.txt, x, p.y); ctx.fillStyle = p.color; ctx.fillText(p.txt, x, p.y);
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(40,10,40,.8)'; ctx.fillStyle = p.color; textoIco(ctx, p.txt, x, p.y, { borde: true });
       ctx.restore();
     } else if (p.sp === 'circulo') {
       ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = p.color || '#fff';

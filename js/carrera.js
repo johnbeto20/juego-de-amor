@@ -753,8 +753,8 @@ function terminarCarrera() {
   $('carTit').textContent = TIT[lugar];
   $('carMsg').textContent = MSG[lugar];
   const mejorVuelta = Math.min(...yo.tVuelta);
-  $('carStats').innerHTML = `<span>⏱ Tiempo <b>${fmtTiempo(yo.tFin)}</b></span><span>🏁 Mejor vuelta <b>${fmtTiempo(mejorVuelta)}</b></span><span>♪ Notas <b>${yo.notas}</b></span>` +
-    (rec ? '<span class="rec">¡Nuevo récord!</span>' : (c.mejorTiempo ? `<span>🏆 Récord <b>${fmtTiempo(c.mejorTiempo)}</b></span>` : ''));
+  $('carStats').innerHTML = `<span>${imgIco('metronomo3')}Tiempo <b>${fmtTiempo(yo.tFin)}</b></span><span>${imgIco('k_bandera')}Mejor vuelta <b>${fmtTiempo(mejorVuelta)}</b></span><span>${imgIco('k_nota_r')}Notas <b>${yo.notas}</b></span>` +
+    (rec ? `<span class="rec">${imgIco('k_pos1')}¡Nuevo récord!</span>` : (c.mejorTiempo ? `<span>${imgIco('k_pos1')}Récord <b>${fmtTiempo(c.mejorTiempo)}</b></span>` : ''));
   $('carTabla').innerHTML = orden.map((k, i) => {
     const est = k.fin ? k.tFin : yo.tFin + Math.max(0, (KR.vueltas * c.L - k.dist) / Math.max(KR.vmax * 0.7, k.vel) * 1000);
     const t = (k.fin ? '' : '~') + fmtTiempo(est);

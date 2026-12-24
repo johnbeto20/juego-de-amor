@@ -131,6 +131,16 @@
     background: linear-gradient(90deg, #ffb0d0, #ffd36e); box-shadow: 0 8px 26px rgba(255,170,210,.4); transition: transform .15s, box-shadow .15s;
   }
   .btn img { height: 28px; }
+  .btn.small img { height: 24px; }
+  /* Íconos del juego en lugar de emoji (los rellena prepararHTML con los sprites: motor.js icoURL/htmlIco) */
+  img.ico { height: 1.3em; width: auto; vertical-align: -.32em; }
+  img.ico[src=""], img.ico:not([src]) { visibility: hidden; }
+  .title img.ico { height: .6em; vertical-align: .04em; margin: 0 .12em; }
+  h1 img.ico { height: .95em; vertical-align: -.16em; margin-right: .1em; }
+  .modoTag img.ico { height: 1.6em; vertical-align: -.5em; margin: -.3em .15em -.2em -.25em; }
+  #carStats img.ico { height: 1.45em; vertical-align: -.4em; margin-right: .2em; }
+  #vicPuntos img.ico { height: 1.2em; vertical-align: -.25em; }
+  .lbl img.ico { height: 1.4em; vertical-align: -.38em; }
   @media (hover: hover) { .btn:hover { transform: scale(1.06); box-shadow: 0 12px 34px rgba(255,170,210,.55); } }
   .btn { touch-action: manipulation; }
   .btn.small { padding: 9px 28px; font-size: 16px; margin: 6px; }
@@ -174,6 +184,8 @@
   #musicaNav button { border: none; background: rgba(255,255,255,.1); color: #fff; font: inherit; cursor: pointer; border-radius: 18px;
                       padding: .3em .65em; line-height: 1.2; touch-action: manipulation; }
   #musicaNav button:active { transform: scale(.94); }
+  #musicaNav img.ico { height: 1.45em; vertical-align: -.38em; }
+  #musAnt, #musSig { padding: .2em .4em !important; } #musAnt img.ico, #musSig img.ico { height: 1.6em; vertical-align: middle; }
   @media (hover: hover) { #musicaNav button:hover { background: rgba(255,170,210,.35); } }
   #musNombre { max-width: 17em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: #ffe9a8 !important; }
   #musLista { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: min(300px, 80vw); max-height: min(60vh, 330px);
@@ -230,9 +242,9 @@
 <body>
 <div id="wrap">
   <canvas id="cv"></canvas>
-  <button id="btnAudio" class="fijo" title="Silenciar / activar sonido">🔊</button>
+  <button id="btnAudio" class="fijo" title="Silenciar / activar sonido" aria-label="Silenciar / activar sonido"></button>
   <button id="btnPausa" class="fijo hidden" title="Pausa (P / Esc)"></button>
-  <button id="btnSaltar" class="fijo hidden" title="Saltar escena">⏭</button>
+  <button id="btnSaltar" class="fijo hidden" title="Saltar escena" aria-label="Saltar escena"></button>
 
   <!-- Controles táctiles -->
   <div id="touchControls">
@@ -250,7 +262,7 @@
   <div id="screenModo" class="screen hidden">
     <img id="imgHeCaraM" class="lado" alt="" style="left:2vw">
     <img id="imgEllaCaraM" class="lado" alt="" style="right:2vw;transform:scaleX(-1)">
-    <div class="title">♥ Juntos es mejor ♥</div>
+    <div class="title"><img class="ico" data-ico="corazon" alt="">Juntos es mejor<img class="ico" data-ico="corazon" alt=""></div>
     <div class="subtitle">¿Qué quieres jugar hoy?</div>
     <div class="modos">
       <div class="modo" id="modoHistoria" tabindex="0" role="button">
@@ -258,31 +270,31 @@
         <div class="modoTit">Historia</div>
         <div class="modoSub">Cinco reencuentros, una canción y un hogar</div>
         <div class="modoTxt">Aventura de plataformas con música: monstruos, jefes, secretos y cinco capítulos para volver a estar juntos.</div>
-        <span class="modoTag">🎷 Plataformas · 5 capítulos</span>
+        <span class="modoTag"><img class="ico" data-ico="saxo_mini" alt="">Plataformas · 5 capítulos</span>
       </div>
       <div class="modo" id="modoCarrera" tabindex="0" role="button">
         <img class="modoImg" id="imgModoCarrera" alt="">
         <div class="modoTit">Carrera Musical</div>
         <div class="modoSub">Gran Premio del Distrito Musical</div>
         <div class="modoTxt">Karts de saxofón y piano por la ciudad de noche: derrapa, recoge notas, usa objetos y gana a tus rivales.</div>
-        <span class="modoTag">🏁 Carrera · 3 vueltas · 6 corredores</span>
+        <span class="modoTag"><img class="ico" data-ico="k_bandera" alt="">Carrera · 3 vueltas · 6 corredores</span>
       </div>
       <div class="modo" id="modoNavidad" tabindex="0" role="button">
         <img class="modoImg" id="imgModoNavidad" alt="">
         <div class="modoTit">Regalos de Navidad</div>
         <div class="modoSub">Atrapa todos los regalos que puedas</div>
         <div class="modoTxt">Una noche nevada llena de regalos, dulces y villancicos. Al final te espera el mejor regalo de todos.</div>
-        <span class="modoTag">🎄 60 segundos · villancicos</span>
+        <span class="modoTag"><img class="ico" data-ico="n:arbol" alt="">60 segundos · villancicos</span>
       </div>
     </div>
   </div>
 
   <!-- PANTALLA DE INICIO (elegir personaje) -->
   <div id="screenTitle" class="screen">
-    <button class="btn small sec volver" id="btnVolver">← Modos</button>
+    <button class="btn small sec volver" id="btnVolver"><img class="ico" data-ico="flecha_izq" alt="">Modos</button>
     <img id="imgHeCara" class="lado" alt="">
     <img id="imgEllaCara" class="lado" alt="">
-    <div class="title">♥ Juntos es mejor ♥</div>
+    <div class="title"><img class="ico" data-ico="corazon" alt="">Juntos es mejor<img class="ico" data-ico="corazon" alt=""></div>
     <div class="subtitle" id="subtitulo">Cinco reencuentros, una canción y un hogar</div>
     <div class="choose" id="textoElegir">¿A quién vas a controlar? (quien no elijas te esperará al final de cada capítulo)</div>
     <div class="chars">
@@ -312,24 +324,24 @@
 
   <!-- MODO NAVIDAD: villancicos y botones del final -->
   <div id="musicaNav" class="hidden">
-    <button id="musAnt" title="Villancico anterior (B)">⏮</button>
-    <button id="musNombre" title="Elegir villancico (N: siguiente)">🎵 <span id="musTxt"></span> ▾</button>
-    <button id="musSig" title="Siguiente villancico (N)">⏭</button>
+    <button id="musAnt" title="Villancico anterior (B)" aria-label="Villancico anterior"><img class="ico" data-ico="flecha_izq" alt=""></button>
+    <button id="musNombre" title="Elegir villancico (N: siguiente)"><img class="ico" data-ico="n:nota_dorada" alt=""> <span id="musTxt"></span> ▾</button>
+    <button id="musSig" title="Siguiente villancico (N)" aria-label="Siguiente villancico"><img class="ico" data-ico="flecha_der" alt=""></button>
     <div id="musLista" class="hidden"></div>
   </div>
   <div id="navBotones" class="hidden">
-    <button class="btn small" id="btnNavOtra">↻ Jugar otra vez</button>
-    <button class="btn small sec" id="btnNavMenu">Menú principal</button>
+    <button class="btn small" id="btnNavOtra"><img class="ico" data-ico="n:regalos" alt=""><span>Jugar otra vez</span></button>
+    <button class="btn small sec" id="btnNavMenu"><img class="ico" data-ico="casa" alt=""><span>Menú principal</span></button>
   </div>
 
   <!-- PAUSA -->
   <div id="screenPausa" class="screen hidden">
-    <h1>⏸ Pausa</h1>
+    <h1><img class="ico" data-ico="boton_pausa" alt="">Pausa</h1>
     <div class="msg">La melodía espera por ti.</div>
     <div class="botones" style="margin-top:14px">
       <button class="btn small" id="btnReanudar">Continuar</button>
-      <button class="btn small sec" id="btnReiniciar">↻ Reiniciar capítulo</button>
-      <button class="btn small sec" id="btnSalir">Menú principal</button>
+      <button class="btn small sec" id="btnReiniciar"><img class="ico" data-ico="bandera" alt=""><span>Reiniciar capítulo</span></button>
+      <button class="btn small sec" id="btnSalir"><img class="ico" data-ico="casa" alt=""><span>Menú principal</span></button>
     </div>
   </div>
 
@@ -341,8 +353,8 @@
     <div id="carStats"></div>
     <div id="carTabla"></div>
     <div class="botones" style="margin-top:14px">
-      <button class="btn small" id="btnCarreraOtra">↻ Correr otra vez</button>
-      <button class="btn small sec" id="btnCarreraMenu">Menú principal</button>
+      <button class="btn small" id="btnCarreraOtra"><img class="ico" data-ico="k_bandera" alt=""><span>Correr otra vez</span></button>
+      <button class="btn small sec" id="btnCarreraMenu"><img class="ico" data-ico="casa" alt=""><span>Menú principal</span></button>
     </div>
   </div>
 
@@ -352,8 +364,8 @@
     <h1>Un silencio en la canción…</h1>
     <div class="msg" id="goMsg"></div>
     <div class="botones" style="margin-top:18px">
-      <button class="btn small" id="btnRetry">↻ Reintentar desde la bandera</button>
-      <button class="btn small sec" id="btnMenu">Menú principal</button>
+      <button class="btn small" id="btnRetry"><img class="ico" data-ico="bandera" alt=""><span>Reintentar desde la bandera</span></button>
+      <button class="btn small sec" id="btnMenu"><img class="ico" data-ico="casa" alt=""><span>Menú principal</span></button>
     </div>
   </div>
 
@@ -363,8 +375,8 @@
     <h1 class="grad">¡Juntos es mejor!</h1>
     <div class="msg" id="vicMsg"></div>
     <div id="vicPuntos"></div>
-    <button class="btn" id="btnAgain">Jugar de nuevo</button>
-    <div class="credits">Hecho con ♥ — "Juntos es mejor"</div>
+    <button class="btn" id="btnAgain"><img class="ico" data-ico="boton_play2" alt=""><span>Jugar de nuevo</span></button>
+    <div class="credits">Hecho con <img class="ico" data-ico="corazon" alt=""> — "Juntos es mejor"</div>
   </div>
 </div>
 

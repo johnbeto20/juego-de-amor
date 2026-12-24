@@ -38,6 +38,8 @@ function navURL(n, alto) {
   g.drawImage(NAV_IMG, f.x, f.y, f.w, f.h, 0, 0, w, h);
   return c.toDataURL();
 }
+// en los textos de este modo los emoji se pintan con los sprites navideños (motor.js: textoIco)
+const NAV_ICONOS = { '🎁': 'n:regalo_rojo', '⭐': 'n:estrella', '🎷': 'n:saxo', '🎹': 'n:piano', '♥': 'n:corazon', '❤': 'n:corazon', '🎵': 'n:nota_dorada' };
 const navMod = (a, n) => ((a % n) + n) % n;
 const navId = id => document.getElementById(id);
 
@@ -421,7 +423,7 @@ function navAtrapar(it, d) {
   if (d.malo) {
     n.racha = 0; n.shake = 260; vibrar(60);
     if (d.congela) { n.congeladoT = d.congela; n.vx = 0; navAvisar('❄ ¡Congelado!', 1100); AudioSys.sfxTeclaCruje(); navChispas(n.x, NAV_SUELO - 70, 14, '#bfe8ff', { v: 4 }); }
-    else { n.puntos = Math.max(0, n.puntos + d.pts); n.mareoT = 700; navTexto(it.x, it.y - 10, `${d.pts} carbón`, '#c9c0d8'); AudioSys.sfxDanio(); navChispas(it.x, it.y, 10, '#3a3540', { v: 3 }); }
+    else { n.puntos = Math.max(0, n.puntos + d.pts); n.mareoT = 700; navTexto(it.x, it.y - 10, `${d.pts} ⚫`, '#c9c0d8'); AudioSys.sfxDanio(); navChispas(it.x, it.y, 10, '#3a3540', { v: 3 }); }
     return;
   }
   if (d.poder === 'doble') { n.dobleT = 7000; navAvisar('⭐ ¡Puntos dobles!', 1400); AudioSys.sfxEstrella(); navChispas(it.x, it.y, 16, '#ffe37a', { v: 4 }); return; }
@@ -563,7 +565,7 @@ function dibujarNavidad() {
   g.fill();
   // textos flotantes
   g.textAlign = 'center'; g.font = `800 20px ${FUENTE}`; g.lineJoin = 'round';
-  for (const t of n.textos) { g.globalAlpha = clamp(t.vida * 1.4, 0, 1); g.lineWidth = 4; g.strokeStyle = 'rgba(40,10,40,.85)'; g.strokeText(t.txt, t.x, t.y); g.fillStyle = t.col; g.fillText(t.txt, t.x, t.y); }
+  for (const t of n.textos) { g.globalAlpha = clamp(t.vida * 1.4, 0, 1); g.lineWidth = 4; g.strokeStyle = 'rgba(40,10,40,.85)'; g.fillStyle = t.col; textoIco(g, t.txt, t.x, t.y, { borde: true, mapa: NAV_ICONOS }); }
   g.globalAlpha = 1;
   g.restore();
   if (n.fase !== 'final') navDibujarHUD(g);
@@ -571,8 +573,8 @@ function dibujarNavidad() {
 
 function navTextoBorde(g, txt, x, y, px, col, al) {
   g.font = `800 ${px}px ${FUENTE}`; g.textAlign = al || 'left'; g.lineJoin = 'round';
-  g.lineWidth = Math.max(3, px / 5); g.strokeStyle = 'rgba(30,10,45,.9)'; g.strokeText(txt, x, y);
-  g.fillStyle = col || '#fff'; g.fillText(txt, x, y);
+  g.lineWidth = Math.max(3, px / 5); g.strokeStyle = 'rgba(30,10,45,.9)'; g.fillStyle = col || '#fff';
+  textoIco(g, txt, x, y, { borde: true, mapa: NAV_ICONOS });
 }
 function navDibujarHUD(g) {
   const n = N;
@@ -653,17 +655,17 @@ function navDibujarFinal(g) {
     g.font = `19px ${FUENTE}`; g.fillStyle = '#fff';
     const lineas = envolverTexto(g, f.lineas[f.linea], pw - 110);
     let resto = Math.floor(f.chars);
-    lineas.forEach((ln, i) => { if (resto > 0) g.fillText(ln.slice(0, resto), px + 90, py + 46 + i * 24); resto -= ln.length + 1; });
+    lineas.forEach((ln, i) => { if (resto > 0) textoIco(g, ln.slice(0, resto), px + 90, py + 46 + i * 24, { mapa: NAV_ICONOS }); resto -= ln.length + 1; });
     const txt = f.lineas[f.linea];
     if (f.chars >= txt.length && f.linea < f.lineas.length - 1 && Math.floor(f.t / 400) % 2 === 0) {
       g.font = `bold 13px ${FUENTE}`; g.textAlign = 'right'; g.fillStyle = '#ffd36e';
-      g.fillText(modoTactil() ? 'toca para seguir ▶' : 'Espacio para seguir ▶', px + pw - 14, py + ph - 10);
+      textoIco(g, modoTactil() ? 'toca para seguir ▶' : 'Espacio para seguir ▶', px + pw - 14, py + ph - 10);
     }
   }
   // resumen al terminar
   if (f.listo) {
     g.font = `bold 15px ${FUENTE}`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,233,242,.92)';
-    g.fillText(`🎁 ${n.regalos} regalos · ${n.puntos} puntos · mejor racha ${n.mejorRacha}${f.record ? ' · ¡nuevo récord!' : n.mejor ? ` · récord ${n.mejor}` : ''}`, W / 2, 300);
+    textoIco(g, `🎁 ${n.regalos} regalos · ${n.puntos} puntos · mejor racha ${n.mejorRacha}${f.record ? ' · ¡nuevo récord!' : n.mejor ? ` · récord ${n.mejor}` : ''}`, W / 2, 300, { mapa: NAV_ICONOS });
   }
 }
 
