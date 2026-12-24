@@ -456,7 +456,7 @@ function navEmpezarFinal() {
     lineas: [
       `¡${yo}, atrapaste ${n.regalos} regalos${record ? ' y es un nuevo récord' : ''}! 🎁`,
       'Pero el mejor regalo de esta Navidad no cabe en ninguna caja…',
-      'Tu premio soy yo: mi compañía, todo mi amor y un abrazo enorme. ♥',
+      'Tu premio es mi compañía, todo mi amor mi apoyo incondicional y un abrazo enorme. ♥',
       'Gracias por este año que ha sido maravilloso a tu lado. ¡Feliz Navidad! 🎄',
     ],
   };
